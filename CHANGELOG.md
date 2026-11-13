@@ -12,6 +12,10 @@ Este proyecto sigue la convención de [Versionado Semántico](https://semver.org
 
 ---
 
+## [v2.2.1] - 2026-11-13
+
+Se hacen actualizaciones de seguridad y se hace limpieza, incluyendo, la eliminación de enlaces simbólicos.
+
 ## [v2.2.0] - 2026-07-11
 
 ### Security / Seguridad
@@ -160,13 +164,13 @@ Este proyecto sigue la convención de [Versionado Semántico](https://semver.org
 
 ### Added / Añadido
 
-* Se integró la biblioteca `DLStorage` al ecosistema `DLCore`.
+- Se integró la biblioteca `DLStorage` al ecosistema `DLCore`.
   `DLStorage` es una librería para almacenamiento eficiente de datos binarios, diseñada para funcionar de forma independiente o integrada con el framework `DLUnire`.
 
-* Soporte para almacenamiento y recuperación de archivos binarios mediante clases como `DataStorage`.
+- Soporte para almacenamiento y recuperación de archivos binarios mediante clases como `DataStorage`.
   La biblioteca incluye validaciones, manejo de excepciones (`StorageException`), y una estructura modular extensible.
 
-* Se agregó instalación vía Composer:
+- Se agregó instalación vía Composer:
 
   ```bash
   composer require dlunire/dlstorage  

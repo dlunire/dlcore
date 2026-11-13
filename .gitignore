@@ -41,3 +41,12 @@ build
 builds
 .build
 .builds
+
+# Archivos utilizados en la experimentación excluidos:
+dlunire-os.php
+public/route
+src/Tests/Users.php
+test.php
+testing
+testing-b
+testing-b.cpp
