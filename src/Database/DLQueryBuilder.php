@@ -236,30 +236,39 @@ trait DLQueryBuilder {
     /**
      * Agrega una condición "WHERE IN" a la consulta SQL.
      *
-     * Este método permite especificar una condición "WHERE IN" para filtrar
-     * resultados según un conjunto de valores en un campo específico de la base de datos.
+     * Permite filtrar resultados según un conjunto de valores en un campo específico
+     * de la base de datos. Si ya existen condiciones previas, esta se une a ellas con
+     * el operador lógico indicado, que es un {@see LogicalOperator} (`AND` u `OR`).
      *
      * Ejemplo de uso:
-     * ```
-     * <?php
+     * ```php
      * $queryBuilder->where_in('campo', ['valor1', 'valor2', 'valor3']);
+     *
+     * // Unida a las condiciones previas con OR:
+     * $queryBuilder->where_in('campo', ['valor1', 'valor2'], LogicalOperator::OR);
      * ```
      *
      * Generará una cláusula SQL similar a:
-     * ```
-     * <?php
-     * WHERE campo IN (':in_campo1', ':in_campo2', ':in_campo3')
-     * ```
-     * 
-     * Donde `:in_campo1`, `:in_campo2` y `:in_campo3` es el marcador de posición de cada valor
+     * ```sql
+     * WHERE campo IN (:in_campo1, :in_campo2, :in_campo3)
      *
-     * @param string   $field   El nombre del campo sobre el cual se aplicará la condición.
-     * @param string[] $values  Lista de valores para la cláusula "IN".
-     * @param LogicalOperator  $logical Operador lógico para combinar condiciones (por defecto, LogicalOperator::AND).
-     * @return DLDatabase   Devuelve una instancia DLDatabase para permitir el encadenamiento.
+     * -- Con condiciones previas y LogicalOperator::OR:
+     * WHERE ... OR campo IN (:in_campo1, :in_campo2)
+     * ```
      *
-     * @since v0.1.63 Se actualizó la firma del método para aceptar un array de valores en lugar de parámetros individuales
-     *                y se agregó un tercer parámetro para definir el operador lógico.
+     * Donde `:in_campo1`, `:in_campo2` y `:in_campo3` son los marcadores de posición
+     * de cada valor.
+     *
+     * @param string          $field   Nombre del campo sobre el cual se aplicará la condición.
+     * @param string[]        $values  Lista de valores para la cláusula "IN".
+     * @param LogicalOperator $logical Operador lógico para combinar condiciones.
+     *                                 Por defecto es `LogicalOperator::AND`.
+     *
+     * @return DLDatabase Devuelve una instancia `DLDatabase` para permitir el encadenamiento.
+     *
+     * @since v0.1.63 Se actualizó la firma del método para aceptar un array de valores en lugar
+     *                de parámetros individuales y se agregó un tercer parámetro para definir
+     *                el operador lógico.
      */
     public function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
         $string_values = $this->get_string_values($field, ...$values);
