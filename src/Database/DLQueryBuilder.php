@@ -445,12 +445,12 @@ trait DLQueryBuilder {
      * @param string $key Clave del parámetro
      * @param string $operator Operador
      * @param string|null $value Valor que se utilizar para ser consultado
-     * @return void
+     * @return void 
      */
     protected function set_param_key(string $key, string $operator, ?string $value = null): void {
-        $this->param[$key] = !is_null($value)
-            ? trim($value)
-            : trim($operator);
+        $this->param[$key] = $value !== null
+            ? \trim($value)
+            : \trim($operator);
     }
 
     /**

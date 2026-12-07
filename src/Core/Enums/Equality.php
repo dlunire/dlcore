@@ -41,7 +41,7 @@ enum Equality: string {
     /**
      * Distinto de, forma alternativa: `a != b`. Equivale a `<>`.
      */
-    case NOT_EQUAL_BANK = "!=";
+    case NOT_EQUAL_BANG = "!=";
 
     /**
      * Igual a, seguro frente a `NULL`: `a <=> b`.
