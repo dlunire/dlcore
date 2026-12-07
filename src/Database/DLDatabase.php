@@ -28,6 +28,7 @@ namespace DLCore\Database;
 use DLCore\Config\Credentials;
 use DLCore\Config\DLConfig;
 use DLCore\Core\Enums\AggregateExtreme;
+use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLCore\Core\Interfaces\SymbolTable;
 use DLCore\Core\Validators\SQLIdentifierValidator;
@@ -780,15 +781,16 @@ class DLDatabase implements SymbolTable {
      * Agrega una condición a la cláusula WHERE de la consulta SQL.
      *
      * Permite encadenar filtros sobre columnas (comparaciones, `LIKE`, `IS NULL`, etc.).
-     * Las condiciones sucesivas se unen con el operador lógico indicado (`AND` u `OR`).
-     * El fragmento resultante se almacena en la propiedad interna de condiciones y se
-     * reconstruye como `WHERE …` listo para el builder.
+     * 
+     * Las condiciones sucesivas se unen con el operador lógico indicado (`LogicalOperator::AND`
+     * u `LogicalOperator::OR`). El fragmento resultante se almacena en la propiedad interna de
+     * condiciones y se reconstruye como `WHERE …` listo para el builder.
      *
-     * @param string      $field    Nombre del campo (columna) sobre el que se aplica la condición.
-     * @param string      $operator Operador de comparación (p. ej. `=`, `>`, `<`, `LIKE`, `IS`).
-     * @param string|null $value    Valor a comparar. Puede ser `null` en casos como `IS NULL`.
-     * @param string      $logical  Operador lógico entre esta condición y las previas.
-     *                              Por defecto {@see self::AND}; use {@see self::OR} para alternativa.
+     * @param string            $field    Nombre del campo (columna) sobre el que se aplica la condición.
+     * @param string            $operator Operador de comparación (p. ej. `=`, `>`, `<`, `LIKE`, `IS`).
+     * @param string|null       $value    Valor a comparar. Puede ser `null` en casos como `IS NULL`.
+     * @param LogicalOperator   $logical  Operador lógico entre esta condición y las previas.
+     *                                    Por defecto {@see self::AND}; use {@see self::OR} para alternativa.
      *
      * @return self Instancia actual del builder, para encadenar llamadas.
      *
@@ -800,11 +802,8 @@ class DLDatabase implements SymbolTable {
      *    ->get();
      * ```
      */
-    public function where(string $field, string $operator, ?string $value = NULL, string $logical = self::AND): self {
-        $logical = $this->get_logical_operator($logical);
-
+    public function where(string $field, string $operator, ?string $value = NULL, LogicalOperator $logical = LogicalOperator::AND): self {
         $this->set_conditions($this->conditions, $field, $operator, $value, $logical);
-
         $this->where = "WHERE " . implode(" ", $this->conditions);
         return $this;
     }
@@ -812,22 +811,27 @@ class DLDatabase implements SymbolTable {
     /**
      * Agrega una condición a la cláusula HAVING de la consulta SQL.
      * 
-     * Este método permite agregar condiciones de filtro en las consultas SQL que se aplican después de un GROUP BY. 
-     * Se utiliza para agregar restricciones a los resultados de una consulta agrupada (por ejemplo, resultados de agregaciones).
-     * Este método asume que la consulta SQL ya ha realizado una operación de agrupación con GROUP BY, o que se realizará en otro punto de la consulta.
+     * Este método permite agregar condiciones de filtro en las consultas SQL que se aplican
+     * después de un GROUP BY.
+     * 
+     * Se utiliza para agregar restricciones a los resultados de una consulta agrupada (por ejemplo,
+     * resultados de agregaciones). Este método asume que la consulta SQL ya ha realizado una operación
+     * de agrupación con GROUP BY, o que se realizará en otro punto de la consulta.
      *
-     * @param string $field El nombre del campo sobre el cual se va a aplicar la condición.
-     * @param string $operator El operador de comparación que se usará para la condición (por ejemplo, '=', '>', '<', etc.).
-     * @param ?string $value El valor con el cual se va a comparar el campo. Puede ser nulo si no se especifica un valor, lo que puede ser útil para comparaciones como "IS NULL".
-     * @param string $logical El operador lógico que se usará entre condiciones (por defecto es "AND"). 
-     *                         Se puede usar "OR" para establecer una condición alternativa.
+     * @param string            $field El nombre del campo sobre el cual se va a aplicar la condición.
+     * @param string            $operator El operador de comparación que se usará para la condición (por ejemplo,
+     *                          '=', '>', '<', etc.).
+     * 
+     * @param ?string           $value El valor con el cual se va a comparar el campo. Puede ser nulo si no se especifica
+     *                          un valor, lo que puede ser útil para comparaciones como "IS NULL".
+     * 
+     * @param LogicalOperator   $logical El operador lógico que se usará entre condiciones (por defecto es "AND"). 
+     *                          Se puede usar "OR" para establecer una condición alternativa.
      * 
      * @return self Retorna la instancia actual del objeto, permitiendo encadenar llamadas al método.
      */
 
-    public function having(string $field, string $operator, ?string $value = NULL, string $logical = self::AND): self {
-        $logical = $this->get_logical_operator($logical);
-
+    public function having(string $field, string $operator, ?string $value = NULL, LogicalOperator $logical = LogicalOperator::AND): self {
         $this->set_conditions($this->conditions, $field, $operator, $value, $logical);
 
         $this->where = "HAVING " . implode(" ", $this->conditions);

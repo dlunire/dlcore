@@ -27,6 +27,7 @@ namespace DLCore\Database;
 
 use DLCore\Config\DLConfig;
 use DLCore\Core\Data\DTO\ValueRange;
+use DLCore\Core\Enums\LogicalOperator;
 use Exception;
 
 /**
@@ -254,22 +255,20 @@ trait DLQueryBuilder {
      *
      * @param string   $field   El nombre del campo sobre el cual se aplicará la condición.
      * @param string[] $values  Lista de valores para la cláusula "IN".
-     * @param string   $logical Operador lógico para combinar condiciones (por defecto, DLDatabase::AND).
+     * @param LogicalOperator  $logical Operador lógico para combinar condiciones (por defecto, LogicalOperator::AND).
      * @return DLDatabase   Devuelve una instancia DLDatabase para permitir el encadenamiento.
      *
      * @since v0.1.63 Se actualizó la firma del método para aceptar un array de valores en lugar de parámetros individuales
      *                y se agregó un tercer parámetro para definir el operador lógico.
      */
-    public function where_in(string $field, array $values, string $logical = DLDatabase::AND): DLDatabase {
+    public function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
         $string_values = $this->get_string_values($field, ...$values);
 
         /** @var string $condition */
         $condition = "{$field} IN ({$string_values})";
 
-        $logical = $this->get_logical_operator($logical);
-
-        if (count($this->conditions) > 0) {
-            $condition = "{$logical} {$condition}";
+        if (\count($this->conditions) > 0) {
+            $condition = "{$logical->value} {$condition}";
         }
 
         $this->conditions[] = $condition;
@@ -293,13 +292,14 @@ trait DLQueryBuilder {
      * 
      * @param string $field Requerido. Nombre del campo sobre el cual se aplicará la condición.
      * @param ValueRange $range Requerido. Objeto que representa el rango de valores.
-     * @param string $logical Operador lógico opcional (`AND` por defecto). Permite combinar con otras condiciones existentes.
+     * @param LogicalOperator $logical Operador lógico opcional (`LogcalOperator::AND` por defecto).
+     *                        Permite combinar con otras condiciones existentes.
      * 
      * @return DLDatabase Retorna la instancia actual para permitir encadenamiento de métodos.
      * 
      * @throws \InvalidArgumentException Si el campo `$field` está vacío.
      */
-    public function between(string $field, ValueRange $range, string $logical = DLDatabase::AND): DLDatabase {
+    public function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
         static $quantity = 0;
         ++$quantity;
 
@@ -317,15 +317,15 @@ trait DLQueryBuilder {
         /** @var string $condition Condición BETWEEN generada */
         $condition = "{$field} BETWEEN :{$from_name} AND :{$to_name}";
 
-        /** @var string $logical Operador lógico validado */
-        $logical = $this->get_logical_operator($logical);
-
-        if (count($this->conditions) > 0) {
-            $condition = "{$logical} {$condition}";
+        if (\count($this->conditions) > 0) {
+            $condition = "{$logical->value} {$condition}";
         }
 
         $this->conditions[] = $condition;
-        $this->where = "WHERE " . implode(" ", $this->conditions);
+        $this->where = "WHERE " . join(
+            separator: " ",
+            array: $this->conditions
+        );
 
         return $this;
     }
@@ -373,10 +373,10 @@ trait DLQueryBuilder {
      * @param string $field Campo o columna de la tabla de referencia para ser consultada.
      * @param string $operator Operador de comparación.
      * @param string|null $value Valor de la consulta.
-     * @param string $logical Operador lógico.
+     * @param LogicalOperator $logical Operador lógico.
      * @return void
      */
-    protected function set_conditions(array &$conditions, string $field, string $operator, ?string $value = NULL, string $logical = 'AND') {
+    protected function set_conditions(array &$conditions, string $field, string $operator, ?string $value = NULL, LogicalOperator $logical = LogicalOperator::AND) {
         $operator = strtoupper(trim($operator));
 
         /** @var string | null $key */
@@ -385,7 +385,7 @@ trait DLQueryBuilder {
         /** @var string $condition */
         $condition = "";
 
-        if (is_null($value) && !is_null($key)) {
+        if ($value === null && $key !== null) {
             $operator = "=";
         }
 
@@ -393,26 +393,11 @@ trait DLQueryBuilder {
             ? "{$field} {$operator} {$key}"
             : "{$field} {$operator}";
 
-        if (count($conditions) > 0) {
-            $condition = "{$logical} {$condition}";
+        if (\count($conditions) > 0) {
+            $condition = "{$logical->value} {$condition}";
         }
 
         $conditions[] = $condition;
-    }
-
-    /**
-     * Devuelve el operador lógico
-     *
-     * @param string $logical Operador lógico a ser procesado
-     * @return string
-     */
-    protected function get_logical_operator(string $logical): string {
-        $logical = strtoupper(trim($logical));
-
-        /** @var string[] $allowed */
-        $allowed = ["AND", "OR"];
-
-        return in_array($logical, $allowed) ? $logical : 'AND';
     }
 
     /**

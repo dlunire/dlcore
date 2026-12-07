@@ -32,35 +32,32 @@ use DLCore\Config\DLConfig;
 use DLCore\Config\DLValues;
 use DLCore\Config\Environment;
 use DLCore\Core\Data\DTO\ValueRange;
+use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Validators\SQLIdentifierValidator;
 use Error;
 
 /**
  * Procesa las consultas de las tablas que se encuentran asociadas
  * a este modelo.
- * 
+ *
+ * ### Seguridad
+ * - Los operadores lógicos se reciben como {@see LogicalOperator} (`AND`, `OR`),
+ *   un conjunto cerrado que impide interpolar un operador arbitrario en la consulta.
+ * - El nombre de la tabla se valida byte a byte con {@see SQLIdentifierValidator}
+ *   antes de construir `WHERE` y `HAVING`. Solo se aceptan `[A-Za-z0-9_]` y `.` como
+ *   separador de esquema; cada segmento debe empezar por letra o `_`.
+ * - Un formato inválido lanza {@see InvalidSQLFormatException}.
+ *
  * @package DLCore\Database
- * 
+ *
  * @author David E Luna M <info@dlunire.dev>
- * @copyright 2023 David E Luna M
+ * @copyright 2023 DLUnire
  * @license AGPL-3.0 license
  */
 abstract class Model {
 
     use DLValues;
     use DLConfig;
-
-    /**
-     * Operador AND para una consulta SQL
-     * 
-     * @var string
-     */
-    public const AND = 'AND';
-
-    /**
-     * @var string Operador OR
-     */
-    public const OR = 'OR';
 
     /**
      * Nombre de la tabla definida por el programador.
@@ -409,50 +406,47 @@ abstract class Model {
     /**
      * Establece una condición `WHERE` para las consultas de actualización y/o eliminación de registros.
      *
-     * Este método permite construir una cláusula `WHERE` con un operador de comparación personalizado, y opcionalmente
-     * puede especificar un operador lógico para combinar múltiples condiciones.
+     * Antes de construir la cláusula se valida el nombre de la tabla con
+     * {@see SQLIdentifierValidator}. El operador lógico es un {@see LogicalOperator},
+     * por lo que no acepta cadenas arbitrarias.
      *
      * Ejemplo de uso:
      * ```php
      * Model::where('id', '=', '10');
      * // Genera: WHERE id = :id, donde `:id` contiene 10
-     * 
+     *
      * // También se puede utilizar de esta forma:
      * Model::where('id', '10'); // Genera: WHERE id = :id
      *
-     * Model::where('status', 'active', null, 'OR');
-     * // Genera: WHERE status = :status, donde :status contiene 'active'
+     * Model::where('status', 'active', null, LogicalOperator::OR);
+     * // Genera: WHERE status = :status, donde `:status` contiene 'active'
      *
-     * Model::where('price', '>', '100', 'AND');
-     * // Genera: WHERE price > :price, donde `price` contiene `'100'`
+     * Model::where('price', '>', '100', LogicalOperator::AND);
+     * // Genera: WHERE price > :price, donde `:price` contiene '100'
      * ```
      *
      * @param string $field El campo de la tabla sobre el cual se aplica la condición.
-     * @param string $operator El operador de comparación (por ejemplo, '=', '>', '<'). 
+     * @param string $operator El operador de comparación (por ejemplo, '=', '>', '<').
      *                         Si se pasa un solo argumento junto con `$field`, se toma como valor y el operador será '='.
      * @param string|null $value (Opcional) El valor a comparar. Si no se proporciona, `$operator` se considera el valor.
-     * @param string $logical_operator El operador lógico para combinar múltiples condiciones (`AND` o `OR`).
-     *                                  Por defecto es `AND`.
+     * @param LogicalOperator $logical_operator Operador lógico para combinar condiciones.
+     *                                          Por defecto es `LogicalOperator::AND`.
+     * 
      * @return DLDatabase La instancia configurada de la base de datos con la condición aplicada.
+     *
+     * @throws InvalidSQLFormatException Si el nombre de la tabla es `null` o su formato es inválido.
      */
-    public static function where(string $field, string $operator, ?string $value = null, string $logical_operator = self::AND): DLDatabase {
+    public static function where(string $field, string $operator, ?string $value = null, LogicalOperator $logical_operator = LogicalOperator::AND): DLDatabase {
         static::init();
 
-        /**
-         * Asegura que el operador lógico esté en mayúsculas para mantener consistencai.
-         * 
-         * @var string $logical_operator
-         */
-        $logical_operator = \strtoupper(string: $logical_operator);
-
         if (static::$table_default === null) {
-            throw new InvalidSQLFormatException("Model::where(...): El nombre de tabla es requerido", 500);
+            throw new InvalidSQLFormatException("Model::where(...): El nombre de tabla es requerido");
         }
 
         try {
             SQLIdentifierValidator::new(identifier: static::$table_default)->validate();
         } catch (InvalidSQLFormatException $error) {
-            throw new InvalidSQLFormatException("Model::where(...): El formato de nombre de tabla es inválido", 500);
+            throw new InvalidSQLFormatException("Model::where(...): El formato de nombre de tabla es inválido");
         }
 
         /** @var DLDatabase $db */
@@ -470,51 +464,46 @@ abstract class Model {
     /**
      * Establece una condición `HAVING` para las consultas con agrupación en la base de datos.
      *
-     * Este método permite construir una cláusula `HAVING` con un operador de comparación personalizado, y opcionalmente
-     * puede especificar un operador lógico para combinar múltiples condiciones. La cláusula `HAVING` se utiliza para
-     * filtrar los resultados después de una operación de agrupación (GROUP BY).
+     * La cláusula `HAVING` filtra los resultados después de una operación de agrupación (`GROUP BY`).
+     * Igual que {@see Model::where()}, valida el nombre de la tabla con
+     * {@see SQLIdentifierValidator} y recibe el operador lógico como {@see LogicalOperator}.
      *
      * Ejemplo de uso:
      * ```php
      * Model::having('id', '=', '10');
      * // Genera: HAVING id = :id, donde `:id` contiene 10
-     * 
+     *
      * // También se puede utilizar de esta forma:
      * Model::having('id', '10'); // Genera: HAVING id = :id
      *
-     * Model::having('status', 'active', null, 'OR');
-     * // Genera: HAVING status = :status, donde :status contiene 'active'
+     * Model::having('status', 'active', null, LogicalOperator::OR);
+     * // Genera: HAVING status = :status, donde `:status` contiene 'active'
      *
-     * Model::having('price', '>', '100', 'AND');
-     * // Genera: HAVING price > :price, donde `price` contiene '100'
+     * Model::having('price', '>', '100', LogicalOperator::AND);
+     * // Genera: HAVING price > :price, donde `:price` contiene '100'
      * ```
      *
      * @param string $field El campo de la tabla sobre el cual se aplica la condición.
-     * @param string $operator El operador de comparación (por ejemplo, '=', '>', '<'). 
+     * @param string $operator El operador de comparación (por ejemplo, '=', '>', '<').
      *                         Si se pasa un solo argumento junto con `$field`, se toma como valor y el operador será '='.
      * @param string|null $value (Opcional) El valor a comparar. Si no se proporciona, `$operator` se considera el valor.
-     * @param string $logical_operator El operador lógico para combinar múltiples condiciones (`AND` o `OR`).
-     *                                  Por defecto es `AND`.
+     * @param LogicalOperator $logical_operator Operador lógico para combinar condiciones.
+     *                                          Por defecto es `LogicalOperator::AND`.
      * @return DLDatabase La instancia configurada de la base de datos con la condición aplicada.
+     *
+     * @throws InvalidSQLFormatException Si el nombre de la tabla es `null` o su formato es inválido.
      */
-    public static function having(string $field, string $operator, ?string $value = null, string $logical_operator = self::AND): DLDatabase {
+    public static function having(string $field, string $operator, ?string $value = null, LogicalOperator $logical_operator = LogicalOperator::AND): DLDatabase {
         static::init();
 
-        /**
-         * Asegura que el operador lógico esté en mayúsculas para mantener consistencia.
-         * 
-         * @var string $logical_operator
-         */
-        $logical_operator = \strtoupper(string: $logical_operator);
-
         if (static::$table_default === null) {
-            throw new InvalidSQLFormatException("Model::having(...): El nombre de la tabla no puede ser nulo", 500);
+            throw new InvalidSQLFormatException("Model::having(...): El nombre de la tabla no puede ser nulo");
         }
 
         try {
             SQLIdentifierValidator::new(identifier: static::$table_default)->validate();
         } catch (InvalidSQLFormatException $error) {
-            throw new InvalidSQLFormatException("Model::having(...): El formato de nombre de tabla es inválido", 500);
+            throw new InvalidSQLFormatException("Model::having(...): El formato de nombre de tabla es inválido");
         }
 
         /** @var DLDatabase $db */
@@ -579,13 +568,17 @@ abstract class Model {
      *
      * @param string   $field   El nombre del campo sobre el cual se aplicará la condición.
      * @param string[] $values  Lista de valores para la cláusula "IN".
-     * @param string   $logical Operador lógico para combinar condiciones (por defecto, DLDatabase::AND).
+     * @param LogicalOperator $logical Operador lógico para combinar condiciones (por defecto, `LogicalOperator::AND`).
+     *
+     * @since 2.0.0 Se actualizó la firma del método para aceptar un array de valores en lugar de parámetros individuales
+     *                y se agregó un tercer parámetro para definir el operador lógico.
+     * 
      * @return DLDatabase          Retorna la instancia actual para permitir encadenamiento de métodos.
      *
      * @since 2.0.0 Se actualizó la firma del método para aceptar un array de valores en lugar de parámetros individuales
      *                y se agregó un tercer parámetro para definir el operador lógico.
      */
-    public static function where_in(string $field, array $values, string $logical = self::AND): DLDatabase {
+    public static function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
         static::init();
 
         /** @var DLDatabase $db */
@@ -935,11 +928,11 @@ abstract class Model {
      *
      * @param string $field Requerido. Nombre del campo sobre el cual se aplicará la condición.
      * @param ValueRange $range Requerido. Objeto que representa el rango de valores.
-     * @param string $logical Operador lógico opcional (`AND` por defecto). Permite combinar con otras condiciones existentes.
+     * @param LogicalOperator $logical Operador lógico opcional (`AND` por defecto). Permite combinar con otras condiciones existentes.
      * 
      * @return DLDatabase Retorna la instancia de `DLDatabase`, permitiendo encadenamiento de métodos.
      */
-    public static function between(string $field, ValueRange $range, string $logical = self::AND): DLDatabase {
+    public static function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
         static::init();
 
         /** @var string $table */
