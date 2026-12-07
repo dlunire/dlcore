@@ -161,7 +161,7 @@ class InvalidSQLFormatException extends InvalidArgumentException {
      * @param string|null $method_name Método o nombre de función que desencadenó esta excepción.
      * @return InvalidSQLFormatException
      */
-    public static function invalid_segment_start(int $byte, int $offset, ?string $method_name): self {
+    public static function invalid_segment_start(int $byte, int $offset, ?string $method_name = null): self {
         return $method_name === null
             ? new self(
                 message: \vsprintf(
