@@ -25,12 +25,14 @@
 
 namespace DLCore\Database;
 
+use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLRoute\Requests\DLRequest;
 use DLCore\Config\Credentials;
 use DLCore\Config\DLConfig;
 use DLCore\Config\DLValues;
 use DLCore\Config\Environment;
 use DLCore\Core\Data\DTO\ValueRange;
+use DLCore\Core\Validators\SQLIdentifierValidator;
 use Error;
 
 /**
@@ -155,8 +157,8 @@ abstract class Model {
     public function __set(string $field, mixed $value): void {
         $field = trim($field);
 
-        if (is_string($value)) {
-            $value = trim($value);
+        if (\is_string($value)) {
+            $value = \trim($value);
         }
 
         $this->fields[$field] = $value;
@@ -176,7 +178,7 @@ abstract class Model {
          */
         $value = null;
 
-        if (!array_key_exists($field, $this->fields)) {
+        if (!\array_key_exists($field, $this->fields)) {
             return $value;
         }
 
@@ -213,7 +215,7 @@ abstract class Model {
          */
         $table_name = null;
 
-        if (!is_string($class)) {
+        if (!\is_string($class)) {
             return;
         }
 
@@ -441,10 +443,25 @@ abstract class Model {
          * 
          * @var string $logical_operator
          */
-        $logical_operator = strtoupper($logical_operator);
+        $logical_operator = \strtoupper(string: $logical_operator);
+
+        if (static::$table_default === null) {
+            throw new InvalidSQLFormatException("Model::where(...): El nombre de tabla es requerido", 500);
+        }
+
+        try {
+            SQLIdentifierValidator::new(identifier: static::$table_default)->validate();
+        } catch (InvalidSQLFormatException $error) {
+            throw new InvalidSQLFormatException("Model::where(...): El formato de nombre de tabla es inválido", 500);
+        }
 
         /** @var DLDatabase $db */
-        $db = static::$db->from(static::$table_default)->where($field, $operator, $value, $logical_operator);
+        $db = static::$db->from(table: static::$table_default)->where(
+            field: $field,
+            operator: $operator,
+            value: $value,
+            logical: $logical_operator
+        );
 
         static::clear_table();
         return $db;
@@ -488,10 +505,25 @@ abstract class Model {
          * 
          * @var string $logical_operator
          */
-        $logical_operator = strtoupper($logical_operator);
+        $logical_operator = \strtoupper(string: $logical_operator);
+
+        if (static::$table_default === null) {
+            throw new InvalidSQLFormatException("Model::having(...): El nombre de la tabla no puede ser nulo", 500);
+        }
+
+        try {
+            SQLIdentifierValidator::new(identifier: static::$table_default)->validate();
+        } catch (InvalidSQLFormatException $error) {
+            throw new InvalidSQLFormatException("Model::having(...): El formato de nombre de tabla es inválido", 500);
+        }
 
         /** @var DLDatabase $db */
-        $db = static::$db->from(static::$table_default)->having($field, $operator, $value, $logical_operator);
+        $db = static::$db->from(table: static::$table_default)->having(
+            field: $field,
+            operator: $operator,
+            value: $value,
+            logical: $logical_operator
+        );
 
         static::clear_table();
         return $db;

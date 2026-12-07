@@ -315,7 +315,7 @@ interface SymbolTable {
      * Bytes aceptados. Se hace de esta forma para intercambiar almacenamiento por 
      * procesamiento y al mismo tiempo, para facilitar el escalamiento.
      * 
-     * @var array<int, boolean>
+     * @var array<int<0, 255>, bool>
      */
     public const array ACCEPTED_BYTES = [
         # Rango 0-9:

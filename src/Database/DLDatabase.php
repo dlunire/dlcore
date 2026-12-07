@@ -60,21 +60,21 @@ class DLDatabase implements SymbolTable {
      * 
      * @var string AND
      */
-    public const AND = "AND";
+    public const string AND = "AND";
 
     /**
      * Operador lógico
      * 
      * @var string OR
      */
-    public const OR = "OR";
+    public const string OR = "OR";
 
     /**
      * Tope de seguridad de `get()` cuando no hay `limit()` explícito.
      * Evita materializar tablas enormes en memoria (p. ej. miles de millones de filas).
      * Use `all()` solo de forma consciente si realmente necesita el conjunto completo.
      */
-    public const DEFAULT_GET_LIMIT = 1000;
+    public const int DEFAULT_GET_LIMIT = 1000;
 
     /**
      * Devuelve la instancia de la clas DLDatabase
@@ -941,6 +941,8 @@ class DLDatabase implements SymbolTable {
      * @param string $column
      * @param boolean $test
      * @return string | array
+     * 
+     * @throws InvalidSQLFormatException
      */
     public function count(string $column = "*", bool $test = false): string | array {
         $this->set_options();
