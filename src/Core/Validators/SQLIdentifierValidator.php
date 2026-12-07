@@ -30,24 +30,25 @@ final class SQLIdentifierValidator implements SymbolTable {
     /**
      * Valida un identificador de SQL.
      * 
-     * @param string $identifier
+     * @param string $identifier Identificador a ser analizado
      * @return static
      */
     public static function new(string $identifier): static {
-        $identifier = \trim($identifier);
-        return new static($identifier);
+        return new static(
+            identifier: \trim($identifier)
+        );
     }
 
     /**
      * Valida si la columna tiene bytes aceptados válidos
      * 
+     * @param string|null $method_name Nombre del método o función donde aparece el error
      * @return void
      * @throws InvalidSQLFormatException
      */
-    public function validate(): void {
+    public function validate(?string $method_name = null): void {
         if ($this->size === 0) {
-            echo "SQLIdentifierValidator::validate(): ";
-            throw InvalidSQLFormatException::empty_identifier();
+            throw InvalidSQLFormatException::empty_identifier(method_name: $method_name);
         }
 
         /** @var int $last_index */
@@ -67,16 +68,18 @@ final class SQLIdentifierValidator implements SymbolTable {
                 ($byte === $next_byte && $byte === self::DOT) ||
                 ($byte === self::DOT && $this->offset === $last_index)
             ) {
-                echo "SQLIdentifierValidator::validate(): ";
-                throw InvalidSQLFormatException::misplaced_dot($this->offset);
+                throw InvalidSQLFormatException::misplaced_dot(
+                    offset: $this->offset,
+                    method_name: $method_name
+                );
             }
 
             if (!(self::ACCEPTED_BYTES[$byte] ?? false)) {
-                echo "SQLIdentifierValidator::validate(): ";
                 throw InvalidSQLFormatException::illegal_byte(
                     input: $this->identifier,
                     byte: $byte,
-                    offset: $this->offset
+                    offset: $this->offset,
+                    method_name: $method_name
                 );
             }
 
