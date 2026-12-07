@@ -27,9 +27,14 @@ namespace DLCore\Database;
 
 use DLCore\Config\Credentials;
 use DLCore\Config\DLConfig;
+use DLCore\Core\Enums\AggregateExtreme;
+use DLCore\Core\Errors\InvalidSQLFormatException;
+use DLCore\Core\Interfaces\SymbolTable;
+use DLCore\Core\Validators\SQLIdentifierValidator;
 use Error;
 use Exception;
 use PDO;
+use PDOException;
 
 /**
  * Esta clase se está reescribiendo...
@@ -45,7 +50,7 @@ use PDO;
  * @license AGPL-3.0 license
  */
 
-class DLDatabase {
+class DLDatabase implements SymbolTable {
 
     use DLConfig;
     use DLQueryBuilder;
@@ -128,7 +133,7 @@ class DLDatabase {
      * 
      * @return array Listado paginado de las tablas de la base de datos.
      *
-     * @throws DatabaseException Si ocurre un error en la consulta.
+     * @throws PDOException Si ocurre un error en la consulta.
      */
     public static function show_tables(int $page = 1, int $rows = 200): array {
         /** @var DLDatabase $db Instancia de la base de datos. */
@@ -883,37 +888,38 @@ class DLDatabase {
      * @return string | array
      */
     public function max(string $column, bool $test = false): string | array {
-        return $this->min_max($column, 'max', $test);
+        return $this->min_max($column, AggregateExtreme::MAX, $test);
     }
 
     /**
-     * Encuentra el valor numérmico más pequeño de una columna
-     * previamente seleccionada.
+     * Encuentra el valor numérmico más pequeño de una columna previamente seleccionada, es decir, MIN(column).
      *
      * @param string $column
      * @param boolean $test
      * @return string|array
      */
     public function min(string $column, bool $test = false): string | array {
-        return $this->min_max($column, 'min', $test);
+        return $this->min_max($column, AggregateExtreme::MIN, $test);
     }
 
     /**
-     * Encuentra el valor numérico mínimo o máximo en 
-     * función de la opción elegida en `$mode`.
+     * Encuentra el valor numérico mínimo o máximo en función de la opción elegida en `$mode`.
      *
-     * @param string $column Columna
-     * @param string $mode Se indica si se desea obtener el mínimo o máximo valor de una columna.
+     * @param string $column Nombre de la columna sobre la cual se desea obtener el valor mínimo o máximo.
+     * @param AggregateExtreme $mode Indica la función de agregación SQL a utilizar, es decir, MIN o MAX.
      * @param boolean $test Indicar si se obtiene un string para una prueba automátizada.
      * @return string|array
+     * 
+     * @throws InvalidSQLFormatException;
      */
-    private function min_max(string $column, string $mode = 'min', bool $test = false): string | array {
+    private function min_max(string $column, AggregateExtreme $mode = AggregateExtreme::MIN, bool $test = false): string | array {
         if ($this->empty($this->table)) {
             throw new Error("Debe seleccionar una tabla primero\n<br>");
         }
 
-        $mode = strtoupper($mode);
-        $query = "SELECT {$mode}({$column}) AS {$column} FROM {$this->table}";
+        SQLIdentifierValidator::new($column)->validate();
+
+        $query = "SELECT {$mode->value}({$column}) AS {$column} FROM {$this->table}";
 
         if ($test) {
             return $query;
@@ -939,14 +945,18 @@ class DLDatabase {
     public function count(string $column = "*", bool $test = false): string | array {
         $this->set_options();
 
+        if ($column !== "*") {
+            SQLIdentifierValidator::new($column)->validate();
+        }
+
         /**
          * Indica una condicional
          * 
          * @var string $where
          */
-        $where = trim($this->where);
+        $where = \trim($this->where);
 
-        $column = trim($column);
+        $column = \trim($column);
 
         /** @var string $column_name */
         $column_name = $column !== "*" ? $column : 'count';
@@ -955,7 +965,7 @@ class DLDatabase {
             throw new Error("Debe seleccionar una tabla primero\n<br>");
         }
 
-        $this->table = trim($this->table);
+        $this->table = \trim($this->table);
         $query = "SELECT COUNT({$column}) AS {$column_name} FROM {$this->table}";
 
         if (!empty($where)) {
@@ -963,7 +973,7 @@ class DLDatabase {
         }
 
         if ($test) {
-            return trim($query);
+            return \trim($query);
         }
 
         $stmt = $this->pdo->prepare($query);
@@ -971,7 +981,7 @@ class DLDatabase {
 
         $data = $stmt->fetch(PDO::FETCH_ASSOC);
 
-        return is_array($data)
+        return \is_array($data)
             ? $data
             : [];
     }
