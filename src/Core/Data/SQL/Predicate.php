@@ -9,7 +9,9 @@ use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Enums\Nullity;
 use DLCore\Core\Enums\Pattern;
 use DLCore\Core\Enums\Relational;
+use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLCore\Core\Interfaces\PredicateFactory;
+use DLCore\Core\Validators\SQLIdentifierValidator;
 
 /**
  * Representa una condición de comparación para la construcción de consultas SQL.
@@ -73,6 +75,8 @@ final class Predicate implements PredicateFactory {
      * @param LogicalOperator $logical_operator Operador lógico de la condición.
      *
      * @return self Nueva instancia de Predicate.
+     * 
+     * @throws InvalidSQLFormatException
      */
     public static function new(
         string $field,
@@ -80,6 +84,10 @@ final class Predicate implements PredicateFactory {
         ?Operator $operator = null,
         LogicalOperator $logical_operator = LogicalOperator::AND
     ): self {
+        SQLIdentifierValidator::new($field)->validate(
+            method_name: 'Predicate::new(...)'
+        );
+
         return new self(
             field: $field,
             operator: $operator ?? Operator::new(),

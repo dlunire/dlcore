@@ -27,8 +27,14 @@ namespace DLCore\Database;
 
 use DLCore\Config\DLConfig;
 use DLCore\Core\Data\DTO\ValueRange;
+use DLCore\Core\Data\SQL\Operator;
+use DLCore\Core\Data\SQL\Predicate;
+use DLCore\Core\Enums\Equality;
 use DLCore\Core\Enums\LogicalOperator;
+use DLCore\Core\Errors\InvalidSQLFormatException;
+use DLCore\Core\Validators\SQLIdentifierValidator;
 use Exception;
+use InvalidArgumentException;
 
 /**
  * Ayuda a validar las entradas del usuario.
@@ -224,10 +230,14 @@ trait DLQueryBuilder {
      * 
      * @param string $field El nombre del campo o columna que se evaluará para verificar si su valor es `NULL`.
      * @return DLDatabase Retorna la instancia de la clase `DLDatabase` para permitir encadenar más métodos sobre la consulta.
+     * 
+     * @throws InvalidArgumentException
      */
     public function field_is_null(string $field): DLDatabase {
-        $field = trim($field);
-        $field = trim($field, "\"\'");
+        SQLIdentifierValidator::new($field)->validate(
+            method_name: 'DLQueryBuilder::field_is_null(...)'
+        );
+
         $this->where = "WHERE {$field} IS NULL";
 
         return $this;
@@ -269,8 +279,14 @@ trait DLQueryBuilder {
      * @since v0.1.63 Se actualizó la firma del método para aceptar un array de valores en lugar
      *                de parámetros individuales y se agregó un tercer parámetro para definir
      *                el operador lógico.
+     * 
+     * @throws InvalidSQLFormatException
      */
     public function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
+        SQLIdentifierValidator::new($field)->validate(
+            method_name: 'DLQueryBuilder::where_in(...)'
+        );
+
         $string_values = $this->get_string_values($field, ...$values);
 
         /** @var string $condition */
@@ -306,9 +322,13 @@ trait DLQueryBuilder {
      * 
      * @return DLDatabase Retorna la instancia actual para permitir encadenamiento de métodos.
      * 
-     * @throws \InvalidArgumentException Si el campo `$field` está vacío.
+     * @throws InvalidSQLFormatException Si el campo `$field` contiene bytes inválidos.
      */
     public function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
+        SQLIdentifierValidator::new(identifier: $field)->validate(
+            method_name: 'DLQueryBuilder::between(...)'
+        );
+
         static $quantity = 0;
         ++$quantity;
 
@@ -352,11 +372,11 @@ trait DLQueryBuilder {
      * // Resultado: "'valor1', 'valor2', 'valor3'"
      * ```
      *
-     * @param string ...$values Una lista de valores a formatear.
+     * @param non-empty-string ...$values Una lista de valores a formatear.
      * @return string Una cadena de texto con los valores formateados para su uso en consultas SQL.
      */
-    protected function get_string_values(string $field = 'field', string ...$values): string {
-        /** @var string[] $fragments */
+    private function get_string_values(string $field = 'field', string ...$values): string {
+        /** @var non-empty-string[] $fragments */
         $fragments = [];
 
         /** @var int $index */
@@ -367,12 +387,15 @@ trait DLQueryBuilder {
 
             /** @var string $key */
             $key = ":in_{$field}{$index}";
-            array_push($fragments, $key);
+            $fragments[] = $key;
 
             $this->param[$key] = $value;
         }
 
-        return implode(", ", $fragments);
+        return \join(
+            separator: ", ",
+            array: $fragments
+        );
     }
 
     /**
@@ -386,21 +409,31 @@ trait DLQueryBuilder {
      * @return void
      */
     protected function set_conditions(array &$conditions, string $field, string $operator, ?string $value = NULL, LogicalOperator $logical = LogicalOperator::AND) {
-        $operator = strtoupper(trim($operator));
+        /**
+         * @var Predicate $predicate
+         */
+        $predicate = Predicate::new(
+            field: $field,
+            value: $value ?? $operator,
+            operator: Operator::new(
+                operator: Equality::EQUAL
+            ),
+            logical_operator: LogicalOperator::AND
+        );
 
-        /** @var string | null $key */
-        $key = $this->get_param_key($field, $operator, $value);
+        /** @var non-empty-string|null $key */
+        $key = $this->get_param_key(
+            field: $predicate->field,
+            operator: $predicate->operator->value,
+            value: $predicate->value
+        );
 
         /** @var string $condition */
         $condition = "";
 
-        if ($value === null && $key !== null) {
-            $operator = "=";
-        }
-
         $condition = $key
-            ? "{$field} {$operator} {$key}"
-            : "{$field} {$operator}";
+            ? "{$field} {$predicate->operator->value} {$key}"
+            : "{$field} {$predicate->operator->value}";
 
         if (\count($conditions) > 0) {
             $condition = "{$logical->value} {$condition}";
