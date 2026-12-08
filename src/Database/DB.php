@@ -29,7 +29,6 @@ use DLCore\Config\Credentials;
 use DLCore\Config\DLConfig;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\AggregateExtreme;
-use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLCore\Core\Interfaces\SymbolTable;
 use DLCore\Core\Validators\SQLIdentifierValidator;
@@ -55,7 +54,7 @@ use PDOException;
 class DB implements SymbolTable {
 
     use DLConfig;
-    use DLQueryBuilder;
+    use QueryBuilder;
 
     /**
      * Operador lógico
@@ -740,7 +739,7 @@ class DB implements SymbolTable {
 
         $parts = explode(",", $limit);
 
-        if (count($parts) < 2) {
+        if (\count($parts) < 2) {
             $this->set_params("limit", (int) $limit);
             return "LIMIT :limit";
         }

@@ -45,7 +45,7 @@ use InvalidArgumentException;
  * @copyright 2023 David E Luna M
  * @license AGPL-3.0 license
  */
-trait DLQueryBuilder {
+trait QueryBuilder {
 
     use DBProperties, DLConfig;
 
@@ -235,7 +235,7 @@ trait DLQueryBuilder {
      */
     public function field_is_null(string $field): DB {
         SQLIdentifierValidator::new($field)->validate(
-            method_name: 'DLQueryBuilder::field_is_null(...)'
+            method_name: 'QueryBuilder::field_is_null(...)'
         );
 
         $this->where = "WHERE {$field} IS NULL";
@@ -284,7 +284,7 @@ trait DLQueryBuilder {
      */
     public function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DB {
         SQLIdentifierValidator::new($field)->validate(
-            method_name: 'DLQueryBuilder::where_in(...)'
+            method_name: 'QueryBuilder::where_in(...)'
         );
 
         $string_values = $this->get_string_values($field, ...$values);
@@ -326,7 +326,7 @@ trait DLQueryBuilder {
      */
     public function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DB {
         SQLIdentifierValidator::new(identifier: $field)->validate(
-            method_name: 'DLQueryBuilder::between(...)'
+            method_name: 'QueryBuilder::between(...)'
         );
 
         static $quantity = 0;
