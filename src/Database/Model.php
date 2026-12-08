@@ -32,6 +32,7 @@ use DLCore\Config\DLConfig;
 use DLCore\Config\DLValues;
 use DLCore\Config\Environment;
 use DLCore\Core\Data\DTO\ValueRange;
+use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Validators\SQLIdentifierValidator;
 use Error;
@@ -102,9 +103,9 @@ abstract class Model {
     /**
      * Base de datos.
      * 
-     * @var DLDatabase $db
+     * @var DB $db
      */
-    protected static ?DLDatabase $db = null;
+    protected static ?DB $db = null;
 
     /**
      * Indica si se debe ordenar por una o varias columnas
@@ -285,7 +286,7 @@ abstract class Model {
 
     /**
      * Ejecuta la consulta y devuelve registros con **tope de seguridad**
-     * ({@see DLDatabase::DEFAULT_GET_LIMIT}, p. ej. 1000 filas) si no hubo `limit()`.
+     * ({@see DB::DEFAULT_GET_LIMIT}, p. ej. 1000 filas) si no hubo `limit()`.
      *
      * Evita materializar tablas enormes en memoria. Para listados use `paginate()`.
      * Si necesita el conjunto completo a sabiendas, use `all()` (puede ser muy costoso).
@@ -404,39 +405,53 @@ abstract class Model {
     }
 
     /**
-     * Establece una condición `WHERE` para las consultas de actualización y/o eliminación de registros.
+     * Establece una condición `WHERE` sobre la tabla del modelo.
      *
-     * Antes de construir la cláusula se valida el nombre de la tabla con
-     * {@see SQLIdentifierValidator}. El operador lógico es un {@see LogicalOperator},
-     * por lo que no acepta cadenas arbitrarias.
+     * Recibe un {@see Predicate}, que agrupa el campo, el operador de comparación, el valor y el operador
+     * lógico de la condición:
+     *
+     * ```
+     * Predicate = ( field, operator, value, logical_operator )
+     * ```
+     *
+     * El campo ya llega validado: {@see Predicate} comprueba que sea un identificador SQL válido. El
+     * valor nunca se interpola en la consulta: se envía como parámetro preparado.
+     *
+     * Antes de construir la cláusula se valida el nombre de la tabla del modelo con {@see SQLIdentifierValidator}.
+     * Cuando se termina, se limpia la referencia a la tabla del modelo para evitar reutilizaciones accidentales;
+     * las condiciones siguientes se encadenan sobre la instancia de {@see DB} devuelta.
      *
      * Ejemplo de uso:
      * ```php
-     * Model::where('id', '=', '10');
-     * // Genera: WHERE id = :id, donde `:id` contiene 10
+     * // Una condición
+     * Products::where(predicate: Predicate::equal(
+     *     field: 'products_uuid',
+     *     value: $uuid
+     * ))->first();
      *
-     * // También se puede utilizar de esta forma:
-     * Model::where('id', '10'); // Genera: WHERE id = :id
-     *
-     * Model::where('status', 'active', null, LogicalOperator::OR);
-     * // Genera: WHERE status = :status, donde `:status` contiene 'active'
-     *
-     * Model::where('price', '>', '100', LogicalOperator::AND);
-     * // Genera: WHERE price > :price, donde `:price` contiene '100'
+     * // Con otro operador de comparación y operador lógico
+     * Products::where(predicate: Predicate::greater_than(
+     *     field: 'price',
+     *     value: '100',
+     *     logical_operator: LogicalOperator::OR
+     * ))->get();
      * ```
      *
-     * @param string $field El campo de la tabla sobre el cual se aplica la condición.
-     * @param string $operator El operador de comparación (por ejemplo, '=', '>', '<').
-     *                         Si se pasa un solo argumento junto con `$field`, se toma como valor y el operador será '='.
-     * @param string|null $value (Opcional) El valor a comparar. Si no se proporciona, `$operator` se considera el valor.
-     * @param LogicalOperator $logical_operator Operador lógico para combinar condiciones.
-     *                                          Por defecto es `LogicalOperator::AND`.
-     * 
-     * @return DLDatabase La instancia configurada de la base de datos con la condición aplicada.
+     * Generará una cláusula SQL similar a:
+     * ```sql
+     * WHERE products_uuid = :products_uuid
+     * ```
+     *
+     * @param Predicate $predicate Condición que se agrega: campo, operador, valor y operador lógico.
+     *
+     * @return DB Instancia configurada de la base de datos con la condición aplicada,
+     *                    para continuar encadenando métodos.
      *
      * @throws InvalidSQLFormatException Si el nombre de la tabla es `null` o su formato es inválido.
+     *
+     * @since 3.0.0 Recibe un {@see Predicate} en lugar de `$field`, `$operator`, `$value` y `$logical_operator`.
      */
-    public static function where(string $field, string $operator, ?string $value = null, LogicalOperator $logical_operator = LogicalOperator::AND): DLDatabase {
+    public static function where(Predicate $predicate): DB {
         static::init();
 
         if (static::$table_default === null) {
@@ -449,51 +464,65 @@ abstract class Model {
             throw new InvalidSQLFormatException("Model::where(...): El formato de nombre de tabla es inválido");
         }
 
-        /** @var DLDatabase $db */
-        $db = static::$db->from(table: static::$table_default)->where(
-            field: $field,
-            operator: $operator,
-            value: $value,
-            logical: $logical_operator
-        );
+        /** @var DB $db */
+        $db = static::$db->from(table: static::$table_default)->where(predicate: $predicate);
 
         static::clear_table();
         return $db;
     }
 
     /**
-     * Establece una condición `HAVING` para las consultas con agrupación en la base de datos.
+     * Establece una condición `HAVING` sobre la tabla del modelo.
      *
-     * La cláusula `HAVING` filtra los resultados después de una operación de agrupación (`GROUP BY`).
-     * Igual que {@see Model::where()}, valida el nombre de la tabla con
-     * {@see SQLIdentifierValidator} y recibe el operador lógico como {@see LogicalOperator}.
+     * La cláusula `HAVING` filtra los resultados **después** de una operación de agrupación
+     * (`GROUP BY`), por ejemplo sobre el resultado de una agregación. Igual que {@see Model::where()},
+     * recibe un {@see Predicate}, que agrupa el campo, el operador de comparación, el valor y el
+     * operador lógico de la condición:
+     *
+     * ```
+     * Predicate = ( field, operator, value, logical_operator )
+     * ```
+     *
+     * El campo ya llega validado: {@see Predicate} comprueba que sea un identificador SQL válido,
+     * por lo que no se pueden pasar expresiones. Para filtrar por una agregación, el campo debe ser
+     * el **alias** definido en la selección, no la expresión:
+     *
+     * ```
+     * HAVING total > 10        ✓  (alias)
+     * HAVING COUNT(*) > 10     ✗  (expresión)
+     * ```
+     *
+     * El valor nunca se interpola en la consulta: se envía como parámetro preparado.
+     *
+     * Antes de construir la cláusula se valida el nombre de la tabla del modelo con {@see SQLIdentifierValidator}.
+     * Cuando se termina, se limpia la referencia a la tabla del modelo para evitar reutilizaciones accidentales;
+     * las condiciones siguientes se encadenan sobre la instancia de {@see DB} devuelta.
      *
      * Ejemplo de uso:
      * ```php
-     * Model::having('id', '=', '10');
-     * // Genera: HAVING id = :id, donde `:id` contiene 10
-     *
-     * // También se puede utilizar de esta forma:
-     * Model::having('id', '10'); // Genera: HAVING id = :id
-     *
-     * Model::having('status', 'active', null, LogicalOperator::OR);
-     * // Genera: HAVING status = :status, donde `:status` contiene 'active'
-     *
-     * Model::having('price', '>', '100', LogicalOperator::AND);
-     * // Genera: HAVING price > :price, donde `:price` contiene '100'
+     * Products::group_by('category')
+     *     ->having(predicate: Predicate::greater_than(
+     *         field: 'total',
+     *         value: '10'
+     *     ))
+     *     ->get();
      * ```
      *
-     * @param string $field El campo de la tabla sobre el cual se aplica la condición.
-     * @param string $operator El operador de comparación (por ejemplo, '=', '>', '<').
-     *                         Si se pasa un solo argumento junto con `$field`, se toma como valor y el operador será '='.
-     * @param string|null $value (Opcional) El valor a comparar. Si no se proporciona, `$operator` se considera el valor.
-     * @param LogicalOperator $logical_operator Operador lógico para combinar condiciones.
-     *                                          Por defecto es `LogicalOperator::AND`.
-     * @return DLDatabase La instancia configurada de la base de datos con la condición aplicada.
+     * Generará una cláusula SQL similar a:
+     * ```sql
+     * HAVING total > :total
+     * ```
+     *
+     * @param Predicate $predicate Condición que se agrega: campo (alias), operador, valor y operador lógico.
+     *
+     * @return DB Instancia configurada de la base de datos con la condición aplicada,
+     *                    para continuar encadenando métodos.
      *
      * @throws InvalidSQLFormatException Si el nombre de la tabla es `null` o su formato es inválido.
+     *
+     * @since 3.0.0 Recibe un {@see Predicate} en lugar de `$field`, `$operator`, `$value` y `$logical_operator`.
      */
-    public static function having(string $field, string $operator, ?string $value = null, LogicalOperator $logical_operator = LogicalOperator::AND): DLDatabase {
+    public static function having(Predicate $predicate): DB {
         static::init();
 
         if (static::$table_default === null) {
@@ -506,13 +535,8 @@ abstract class Model {
             throw new InvalidSQLFormatException("Model::having(...): El formato de nombre de tabla es inválido");
         }
 
-        /** @var DLDatabase $db */
-        $db = static::$db->from(table: static::$table_default)->having(
-            field: $field,
-            operator: $operator,
-            value: $value,
-            logical: $logical_operator
-        );
+        /** @var DB $db */
+        $db = static::$db->from(table: static::$table_default)->having(predicate: $predicate);
 
         static::clear_table();
         return $db;
@@ -521,24 +545,24 @@ abstract class Model {
     /**
      * Asigna un valor a un parámetro de la consulta parametrizada de forma estática.
      *
-     * Este método inicializa la instancia de DLDatabase si aún no ha sido configurada, asigna el valor del parámetro
+     * Este método inicializa la instancia de DB si aún no ha sido configurada, asigna el valor del parámetro
      * utilizando el método interno `set_params` y luego limpia la configuración de la tabla mediante `clear_table()`.
      * De esta manera, se garantiza que la consulta se construya correctamente y se permita el encadenamiento de métodos.
      *
      * Ejemplo de uso:
      * ```php
-     * DLDatabase::set_params('id', '10');
+     * DB::set_params('id', '10');
      * // Esto asigna el valor '10' al parámetro :id en la consulta parametrizada.
      * ```
      *
      * @param string $key El nombre del parámetro sin el prefijo ':'.
      * @param string $value El valor que se asignará al parámetro.
-     * @return DLDatabase Retorna la instancia configurada de DLDatabase para permitir el encadenamiento de métodos.
+     * @return DB Retorna la instancia configurada de DB para permitir el encadenamiento de métodos.
      */
-    public static function set_params(string $key, string $value): DLDatabase {
+    public static function set_params(string $key, string $value): DB {
         static::init();
 
-        /** @var DLDatabase $db */
+        /** @var DB $db */
         $db = static::$db->from(static::$table_default)->set_params($key, $value);
 
         static::clear_table();
@@ -573,15 +597,15 @@ abstract class Model {
      * @since 2.0.0 Se actualizó la firma del método para aceptar un array de valores en lugar de parámetros individuales
      *                y se agregó un tercer parámetro para definir el operador lógico.
      * 
-     * @return DLDatabase          Retorna la instancia actual para permitir encadenamiento de métodos.
+     * @return DB          Retorna la instancia actual para permitir encadenamiento de métodos.
      *
      * @since 2.0.0 Se actualizó la firma del método para aceptar un array de valores en lugar de parámetros individuales
      *                y se agregó un tercer parámetro para definir el operador lógico.
      */
-    public static function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
+    public static function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DB {
         static::init();
 
-        /** @var DLDatabase $db */
+        /** @var DB $db */
         $db = static::$db->from(static::$table_default)->where_in($field, $values, $logical);
 
         static::clear_table();
@@ -590,7 +614,7 @@ abstract class Model {
 
 
     /**
-     * Selecciona los campos de la tabla y devuelve una instancia de DLDatabase para continuar la construcción de la consulta.
+     * Selecciona los campos de la tabla y devuelve una instancia de DB para continuar la construcción de la consulta.
      *
      * Este método inicializa la conexión a la base de datos y selecciona los campos especificados de la tabla predeterminada.
      * Permite encadenar otros métodos para construir consultas más complejas.
@@ -601,9 +625,9 @@ abstract class Model {
      *                             Si es un array, debe contener los nombres de los campos a seleccionar.
      * @param string ...$other_fields Campos adicionales a seleccionar. Se pueden pasar como argumentos separados.
      *
-     * @return DLDatabase Retorna una instancia de DLDatabase para permitir el encadenamiento de métodos.
+     * @return DB Retorna una instancia de DB para permitir el encadenamiento de métodos.
      */
-    public static function select(array|string $fields = "*", string ...$other_fields): DLDatabase {
+    public static function select(array|string $fields = "*", string ...$other_fields): DB {
         static::init();
         $db = static::$db->from(static::$table_default)->select($fields, ...$other_fields);
         static::clear_table();
@@ -689,9 +713,9 @@ abstract class Model {
      * Ordena por columnas
      *
      * @param string ...$column Columnas
-     * @return DLDatabase
+     * @return DB
      */
-    public static function order_by(string ...$column): DLDatabase {
+    public static function order_by(string ...$column): DB {
         static::init();
 
         $db = static::$db->from(static::$table_default)->order_by(...$column);
@@ -731,7 +755,7 @@ abstract class Model {
      * 
      * - Establece el nombre de la tabla asociada al modelo, utilizando un nombre predeterminado o el nombre de la clase.
      * - Obtiene los valores de la petición del usuario a través de `DLRequest`.
-     * - Configura la instancia de la base de datos utilizando `DLDatabase`.
+     * - Configura la instancia de la base de datos utilizando `DB`.
      *
      * @return void No retorna ningún valor. Se utiliza solo para establecer la configuración inicial.
      */
@@ -756,7 +780,7 @@ abstract class Model {
             static::$values = $values;
         }
 
-        static::$db = DLDatabase::get_instance(static::$timezone);
+        static::$db = DB::get_instance(static::$timezone);
     }
 
 
@@ -814,9 +838,9 @@ abstract class Model {
      * Agrupa los resultados en función de los campos seleccionadas
      *
      * @param string ...$field Campos por el que se van a agrupar
-     * @return DLDatabase
+     * @return DB
      */
-    public static function group_by(string ...$field): DLDatabase {
+    public static function group_by(string ...$field): DB {
         static::init();
 
         /**
@@ -829,7 +853,7 @@ abstract class Model {
         /**
          * Base de datos
          * 
-         * @var DLDatabase $db
+         * @var DB $db
          */
         $db = static::$db->from($table)->group_by(...$field);
         static::clear_table();
@@ -846,9 +870,9 @@ abstract class Model {
      * Se utiliza el nombre de la tabla predeterminada del modelo y ejecuta la consulta sobre ella.
      * 
      * @param string $field El nombre del campo o columna que se evaluará para verificar si su valor es `NULL`.
-     * @return DLDatabase Retorna la instancia de la clase `DLDatabase` con la consulta construida, permitiendo encadenar más métodos sobre la consulta.
+     * @return DB Retorna la instancia de la clase `DB` con la consulta construida, permitiendo encadenar más métodos sobre la consulta.
      */
-    public static function field_is_null(string $field): DLDatabase {
+    public static function field_is_null(string $field): DB {
         static::init();
 
         /**
@@ -861,7 +885,7 @@ abstract class Model {
         /**
          * Base de datos
          * 
-         * @var DLDatabase $db
+         * @var DB $db
          */
         $db = static::$db->from($table)->field_is_null($field);
 
@@ -879,10 +903,10 @@ abstract class Model {
      * Internamente, delega la ejecución al método `field_is_null()`, asegurando la misma funcionalidad.
      *
      * @param string $field El nombre del campo o columna que se evaluará para verificar si su valor es `NULL`.
-     * @return DLDatabase Retorna la instancia de la clase `DLDatabase` con la consulta construida, 
+     * @return DB Retorna la instancia de la clase `DB` con la consulta construida, 
      *                    permitiendo encadenar más métodos sobre la consulta.
      */
-    public static function is_null(string $field): DLDatabase {
+    public static function is_null(string $field): DB {
         return static::field_is_null($field);
     }
 
@@ -895,9 +919,9 @@ abstract class Model {
      *
      * @param string $query Consulta SQL a ejecutar.
      *
-     * @return DLDatabase Retorna el objeto de base de datos que contiene el resultado de la consulta.
+     * @return DB Retorna el objeto de base de datos que contiene el resultado de la consulta.
      */
-    public static function query(string $query): DLDatabase {
+    public static function query(string $query): DB {
         static::init();
 
         /**
@@ -917,28 +941,28 @@ abstract class Model {
     /**
      * Aplica una condición `BETWEEN` en el campo especificado dentro del modelo.
      *
-     * Este método sirve como un puente hacia `DLDatabase::between()`, permitiendo que el modelo
+     * Este método sirve como un puente hacia `DB::between()`, permitiendo que el modelo
      * utilice la condición `BETWEEN` para filtrar registros dentro de un rango de valores.
      * 
      * ### Funcionamiento:
      * - Inicializa la conexión con la base de datos mediante `static::init()`.
-     * - Llama al método `between()` de `DLDatabase`, pasando los parámetros correspondientes.
+     * - Llama al método `between()` de `DB`, pasando los parámetros correspondientes.
      * - Limpia la tabla actual del modelo para evitar efectos no deseados en consultas encadenadas.
-     * - Retorna la instancia de `DLDatabase`, permitiendo continuar la construcción de la consulta.
+     * - Retorna la instancia de `DB`, permitiendo continuar la construcción de la consulta.
      *
      * @param string $field Requerido. Nombre del campo sobre el cual se aplicará la condición.
      * @param ValueRange $range Requerido. Objeto que representa el rango de valores.
      * @param LogicalOperator $logical Operador lógico opcional (`AND` por defecto). Permite combinar con otras condiciones existentes.
      * 
-     * @return DLDatabase Retorna la instancia de `DLDatabase`, permitiendo encadenamiento de métodos.
+     * @return DB Retorna la instancia de `DB`, permitiendo encadenamiento de métodos.
      */
-    public static function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
+    public static function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DB {
         static::init();
 
         /** @var string $table */
         $table = static::$table_default;
 
-        /** @var DLDatabase $db */
+        /** @var DB $db */
         $db = static::$db->from($table)->between(field: $field, range: $range, logical: $logical);
 
         static::clear_table();

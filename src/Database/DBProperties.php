@@ -34,7 +34,7 @@ namespace DLCore\Database;
  * @copyright 2023 David E Luna M
  * @license AGPL-3.0 license
  */
-trait DLDatabaseProperties {
+trait DBProperties {
 
     /**
      * Constante que representa la operación de inserción en una consulta SQL.
@@ -44,7 +44,7 @@ trait DLDatabaseProperties {
      * 
      * @var string
      */
-    protected const INSERT = 'INSERT';
+    protected const string INSERT = 'INSERT';
 
     /**
      * Define la acción de reemplazo en las consultas SQL.
@@ -60,7 +60,7 @@ trait DLDatabaseProperties {
      *
      * @var string
      */
-    protected const REPLACE = 'REPLACE';
+    protected const string REPLACE = 'REPLACE';
 
 
     /**
@@ -71,7 +71,7 @@ trait DLDatabaseProperties {
      * 
      * @var string
      */
-    protected const SELECT = 'SELECT';
+    protected const string SELECT = 'SELECT';
 
     /**
      * Constante que representa la operación de actualización en una consulta SQL.
@@ -81,7 +81,7 @@ trait DLDatabaseProperties {
      * 
      * @var string
      */
-    protected const UPDATE = 'UPDATE';
+    protected const string UPDATE = 'UPDATE';
 
     /**
      * Constante que representa la operación de eliminación en una consulta SQL.
@@ -91,14 +91,14 @@ trait DLDatabaseProperties {
      * 
      * @var string
      */
-    protected const DELETE = 'DELETE';
+    protected const string DELETE = 'DELETE';
 
     /**
      * Motores de base de datos compatibles con la sentencia REPLACE INTO.
      *
      * @const string[] DRIVERS Lista de motores soportados.
      */
-    protected const DRIVERS = ['mysql', 'mariadb'];
+    protected const array DRIVERS = ['mysql', 'mariadb'];
 
     /**
      * Indica si la consulta actual es para obtener la lista de tablas de la base de datos.

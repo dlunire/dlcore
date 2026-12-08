@@ -47,7 +47,7 @@ use InvalidArgumentException;
  */
 trait DLQueryBuilder {
 
-    use DLDatabaseProperties, DLConfig;
+    use DBProperties, DLConfig;
 
     /**
      * Establece el límite o rango de registros a devolver.
@@ -191,7 +191,7 @@ trait DLQueryBuilder {
      * @param string $column_name
      * @return self
      */
-    public function group_by(string ...$column_name): DLDatabase {
+    public function group_by(string ...$column_name): DB {
 
         /**
          * Consulta SQL
@@ -229,11 +229,11 @@ trait DLQueryBuilder {
      * El campo se pasa como parámetro, y la consulta resultante incluirá la cláusula `WHERE {campo} IS NULL`.
      * 
      * @param string $field El nombre del campo o columna que se evaluará para verificar si su valor es `NULL`.
-     * @return DLDatabase Retorna la instancia de la clase `DLDatabase` para permitir encadenar más métodos sobre la consulta.
+     * @return DB Retorna la instancia de la clase `DB` para permitir encadenar más métodos sobre la consulta.
      * 
      * @throws InvalidArgumentException
      */
-    public function field_is_null(string $field): DLDatabase {
+    public function field_is_null(string $field): DB {
         SQLIdentifierValidator::new($field)->validate(
             method_name: 'DLQueryBuilder::field_is_null(...)'
         );
@@ -274,7 +274,7 @@ trait DLQueryBuilder {
      * @param LogicalOperator $logical Operador lógico para combinar condiciones.
      *                                 Por defecto es `LogicalOperator::AND`.
      *
-     * @return DLDatabase Devuelve una instancia `DLDatabase` para permitir el encadenamiento.
+     * @return DB Devuelve una instancia `DB` para permitir el encadenamiento.
      *
      * @since v0.1.63 Se actualizó la firma del método para aceptar un array de valores en lugar
      *                de parámetros individuales y se agregó un tercer parámetro para definir
@@ -282,7 +282,7 @@ trait DLQueryBuilder {
      * 
      * @throws InvalidSQLFormatException
      */
-    public function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
+    public function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DB {
         SQLIdentifierValidator::new($field)->validate(
             method_name: 'DLQueryBuilder::where_in(...)'
         );
@@ -320,11 +320,11 @@ trait DLQueryBuilder {
      * @param LogicalOperator $logical Operador lógico opcional (`LogcalOperator::AND` por defecto).
      *                        Permite combinar con otras condiciones existentes.
      * 
-     * @return DLDatabase Retorna la instancia actual para permitir encadenamiento de métodos.
+     * @return DB Retorna la instancia actual para permitir encadenamiento de métodos.
      * 
      * @throws InvalidSQLFormatException Si el campo `$field` contiene bytes inválidos.
      */
-    public function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DLDatabase {
+    public function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DB {
         SQLIdentifierValidator::new(identifier: $field)->validate(
             method_name: 'DLQueryBuilder::between(...)'
         );
@@ -402,24 +402,10 @@ trait DLQueryBuilder {
      * Construye la consulta condicional `where` estableciendo la condición.
      *
      * @param array $conditions Condicionales almacenadas.
-     * @param string $field Campo o columna de la tabla de referencia para ser consultada.
-     * @param string $operator Operador de comparación.
-     * @param string|null $value Valor de la consulta.
-     * @param LogicalOperator $logical Operador lógico.
+     * @param Predicate $predicate Predicado de las condiciones establecidas
      * @return void
      */
-    protected function set_conditions(array &$conditions, string $field, string $operator, ?string $value = NULL, LogicalOperator $logical = LogicalOperator::AND) {
-        /**
-         * @var Predicate $predicate
-         */
-        $predicate = Predicate::new(
-            field: $field,
-            value: $value ?? $operator,
-            operator: Operator::new(
-                operator: Equality::EQUAL
-            ),
-            logical_operator: LogicalOperator::AND
-        );
+    protected function set_conditions(array &$conditions, Predicate $predicate) {
 
         /** @var non-empty-string|null $key */
         $key = $this->get_param_key(
@@ -432,11 +418,11 @@ trait DLQueryBuilder {
         $condition = "";
 
         $condition = $key
-            ? "{$field} {$predicate->operator->value} {$key}"
-            : "{$field} {$predicate->operator->value}";
+            ? "{$predicate->field} {$predicate->operator->value} {$key}"
+            : "{$predicate->field} {$predicate->operator->value}";
 
         if (\count($conditions) > 0) {
-            $condition = "{$logical->value} {$condition}";
+            $condition = "{$predicate->logical_operator->value} {$condition}";
         }
 
         $conditions[] = $condition;
@@ -450,7 +436,7 @@ trait DLQueryBuilder {
      * @param string|null $value Valor de la consulta.
      * @return string|null
      */
-    protected function get_param_key(string $field, string $operator, ?string $value): ?string {
+    private function get_param_key(string $field, string $operator, ?string $value): ?string {
 
         if ($this->is_null_operator($operator)) {
             return null;
@@ -500,9 +486,9 @@ trait DLQueryBuilder {
      *
      * @param string $key Nombre del parámetro sin el prefijo ':'.
      * @param string $value Valor asignado al parámetro.
-     * @return DLDatabase Retorna la instancia actual de DLDatabase para permitir el encadenamiento de métodos.
+     * @return DB Retorna la instancia actual de DB para permitir el encadenamiento de métodos.
      */
-    public function set_params(string $key, string $value): DLDatabase {
+    public function set_params(string $key, string $value): DB {
         $this->set_param_key(":{$key}", $value);
         return $this;
     }
@@ -580,7 +566,7 @@ trait DLQueryBuilder {
 
 
     /**
-     * Restablece el estado interno de la clase DLDatabase.
+     * Restablece el estado interno de la clase DB.
      *
      * Reinicializa todas las propiedades de la clase a sus valores por defecto,
      * asegurando que las consultas previas no afecten futuras operaciones.
