@@ -28,6 +28,7 @@ namespace DLCore\Database;
 use DLCore\Config\DLConfig;
 use DLCore\Core\Data\DTO\ValueRange;
 use DLCore\Core\Data\SQL\Operator;
+use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\Equality;
 use DLCore\Core\Enums\LogicalOperator;
@@ -58,45 +59,30 @@ trait QueryBuilder {
      * @return static
      */
     public function limit(int $start, ?int $rows = null): static {
-        $credentials = $this->get_credentials();
-
-        /** @var string $drive */
-        $drive = $credentials->get_drive();
-
         if ($start < 0) {
             return $this;
         }
 
         $this->limit = $start;
 
-        $is_range = $start >= 0 && (!is_null($rows) && $rows >= 0);
+        $is_range = $start >= 0 && ($rows !== null && $rows >= 0);
 
-        if ($is_range) {
-            $this->limit = "{$start}, {$rows}";
-        }
+        $this->limit = $is_range
+            ? "{$start}, {$rows}"
+            : $start;
 
-        return $this;
-    }
-
-    /**
-     * Todavía no disponible, pero se utilizará para unir tablas en el constructor de consultas
-     *
-     * @param string $table
-     * @return self
-     */
-    public function inner(string $table): self {
         return $this;
     }
 
     /**
      * Devuelve una lista de registros por página
      *
-     * @param integer $page
-     * @param integer $rows
+     * @param integer $page Página
+     * @param integer $rows Registro por página
      * @param array<string,mixed> $param Parámetros de la consulta
-     * @return array
+     * @return Paginate
      */
-    public function paginate(int $page, int $rows, array $param = []): array {
+    public function paginate(int $page, int $rows, array $param = []): Paginate {
 
         if ($page < 1) {
             $page = 1;
@@ -140,22 +126,8 @@ trait QueryBuilder {
          */
         $register = [];
 
-        /**
-         * Datos vacío.
-         * 
-         * @var array $empty_data
-         */
-        $empty_data = [
-            "pages" => 1,
-            "page" => 1,
-            "pagination" => "1 de 1",
-            "rows" => 1,
-            "total" => $quantity,
-            "register" => []
-        ];
-
         if ($quantity < 1) {
-            return $empty_data;
+            return Paginate::new();
         }
 
         if (\count($register) < 1) {
@@ -168,21 +140,14 @@ trait QueryBuilder {
             $page = 1;
         }
 
-        /**
-         * Datos de la consulta.
-         * 
-         * @var array $data
-         */
-        $data = [
-            "pages" => $pages,
-            "page" => $page,
-            "pagination" => "{$page} de {$pages}",
-            "rows" => $rows,
-            "total" => $quantity,
-            "register" => $register
-        ];
-
-        return $data;
+        return Paginate::new(
+            pages: $pages,
+            page: $page,
+            rows: $rows,
+            total: $quantity,
+            pagination: "{$page} de {$pages}",
+            register: $register
+        );
     }
 
     /**
@@ -553,15 +518,15 @@ trait QueryBuilder {
 
         $table = $this->table;
 
-        if (is_string($table)) {
+        if (\is_string($table)) {
             $table = trim($table);
         }
 
-        if (is_string($table) && preg_match("/^SELECT/i", $table)) {
+        if (\is_string($table) && \preg_match("/^SELECT/i", $table)) {
             $table = "({$table}) AS current_table_" . ++$count;
         }
 
-        return is_string($table) ? $table : "($query) as current_table_" . ++$count;
+        return \is_string($table) ? $table : "($query) as current_table_" . ++$count;
     }
 
 
@@ -629,7 +594,7 @@ trait QueryBuilder {
      */
     protected function set_operation(string $operation = self::SELECT): void {
 
-        if (!is_null($this->operation)) {
+        if ($this->operation !== null) {
             throw new Exception("No se puede modificar la operación una vez establecida.", 500);
         }
 

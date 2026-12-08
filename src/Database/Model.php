@@ -32,6 +32,7 @@ use DLCore\Config\DLConfig;
 use DLCore\Config\DLValues;
 use DLCore\Config\Environment;
 use DLCore\Core\Data\DTO\ValueRange;
+use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Validators\SQLIdentifierValidator;
@@ -735,16 +736,16 @@ abstract class Model {
      * @param int $rows Número de registros por página. El valor predeterminado es 100.
      * @param array $param Parámetros opcionales para ajustar la consulta, como filtros o condiciones adicionales.
      *
-     * @return array Retorna los resultados de la consulta con los datos paginados, 
+     * @return Paginate Retorna los resultados de la consulta con los datos paginados, 
      *              según los parámetros definidos (número de página y cantidad de registros por página).
      */
-    public static function paginate(int $page = 1, int $rows = 100, array $param = []): array {
+    public static function paginate(int $page = 1, int $rows = 100, array $param = []): Paginate {
         static::init();
 
-        $data = static::$db->from(static::$table_default)->paginate($page, $rows, $param);
+        $paginate = static::$db->from(static::$table_default)->paginate($page, $rows, $param);
         static::clear_table();
 
-        return $data;
+        return $paginate;
     }
 
     /**
