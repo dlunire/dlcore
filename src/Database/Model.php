@@ -75,8 +75,8 @@ abstract class Model {
      *
      * @var string|null
      */
-    protected static ?string $table = null;
-
+    protected static ?string $query = null;
+    
     /**
      * Nombre de la tabla predeterminada del modelo.
      *
@@ -91,15 +91,7 @@ abstract class Model {
      *
      * @var string|null
      */
-    protected static ?string $table_default = null;
-
-
-    /**
-     * Campos de una tabla de la base de datos.
-     *
-     * @var array
-     */
-    private array $fields = [];
+    protected static ?string $table = null;
 
     /**
      * Base de datos.
@@ -143,47 +135,7 @@ abstract class Model {
      * @return void
      */
     protected static function clear_table(): void {
-        static::$table_default = null;
-    }
-
-    /**
-     * Permite establecer propiedad y valor a cualquier clase heredada.
-     * 
-     * @param string $field Campo
-     * @param mixed $value Valor del campo.
-     * @return void 
-     */
-    public function __set(string $field, mixed $value): void {
-        $field = trim($field);
-
-        if (\is_string($value)) {
-            $value = \trim($value);
-        }
-
-        $this->fields[$field] = $value;
-    }
-
-    /**
-     * Devuelve el valor de la propiedad.
-     *
-     * @param string $field
-     * @return mixed
-     */
-    public function __get(string $field): mixed {
-        /**
-         * Valor de la propiedad
-         * 
-         * @var mixed
-         */
-        $value = null;
-
-        if (!\array_key_exists($field, $this->fields)) {
-            return $value;
-        }
-
-        $value = $this->fields[$field];
-
-        return $value;
+        static::$table = null;
     }
 
     /**
@@ -252,13 +204,14 @@ abstract class Model {
             $table = $table_name;
         }
 
-        static::$table_default = $table;
+        static::$table = $table;
     }
 
     /**
      * Devuelve el prefijo establecido en la variable de entorno.
      *
      * @return string
+     * @throws InvalidSQLFormatException
      */
     private static function get_prefix(): string {
         /**
@@ -275,14 +228,11 @@ abstract class Model {
          */
         $credentials = $environment->get_credentials();
 
-        /**
-         * Prefijo que se usará en las tablas.
-         * 
-         * @var string
-         */
-        $prefix = $credentials->get_prefix();
-
-        return trim($prefix);
+        return SQLIdentifierValidator::new(
+            identifier: $credentials->get_prefix()
+        )->validate(
+            method_name: 'Model::get_prefix()'
+        )->get_identifier();
     }
 
     /**
@@ -303,7 +253,7 @@ abstract class Model {
          * 
          * @var array $data Contiene los registros resultantes de la consulta.
          */
-        $data = static::$db->from(static::$table_default)->get($params);
+        $data = static::$db->from(static::$table)->get($params);
 
         static::clear_table();
         return $data;
@@ -321,7 +271,7 @@ abstract class Model {
     public static function all(array $params = []): array {
         static::init();
 
-        $data = static::$db->from(static::$table_default)->all($params);
+        $data = static::$db->from(static::$table)->all($params);
 
         static::clear_table();
         return $data;
@@ -354,7 +304,7 @@ abstract class Model {
          * 
          * @var boolean
          */
-        $it_was_inserted = static::$db->from(static::$table_default)->insert($fields);
+        $it_was_inserted = static::$db->from(static::$table)->insert($fields);
 
         static::clear_table();
         return $it_was_inserted;
@@ -388,7 +338,7 @@ abstract class Model {
          * 
          * @var bool
          */
-        $it_was_inserted = static::$db->from(static::$table_default)->replace($fields, $test);
+        $it_was_inserted = static::$db->from(static::$table)->replace($fields, $test);
 
         static::clear_table();
         return $it_was_inserted;
@@ -455,18 +405,18 @@ abstract class Model {
     public static function where(Predicate $predicate): DB {
         static::init();
 
-        if (static::$table_default === null) {
+        if (static::$table === null) {
             throw new InvalidSQLFormatException("Model::where(...): El nombre de tabla es requerido");
         }
 
         try {
-            SQLIdentifierValidator::new(identifier: static::$table_default)->validate();
+            SQLIdentifierValidator::new(identifier: static::$table)->validate();
         } catch (InvalidSQLFormatException $error) {
             throw new InvalidSQLFormatException("Model::where(...): El formato de nombre de tabla es inválido");
         }
 
         /** @var DB $db */
-        $db = static::$db->from(table: static::$table_default)->where(predicate: $predicate);
+        $db = static::$db->from(table: static::$table)->where(predicate: $predicate);
 
         static::clear_table();
         return $db;
@@ -526,18 +476,18 @@ abstract class Model {
     public static function having(Predicate $predicate): DB {
         static::init();
 
-        if (static::$table_default === null) {
+        if (static::$table === null) {
             throw new InvalidSQLFormatException("Model::having(...): El nombre de la tabla no puede ser nulo");
         }
 
         try {
-            SQLIdentifierValidator::new(identifier: static::$table_default)->validate();
+            SQLIdentifierValidator::new(identifier: static::$table)->validate();
         } catch (InvalidSQLFormatException $error) {
             throw new InvalidSQLFormatException("Model::having(...): El formato de nombre de tabla es inválido");
         }
 
         /** @var DB $db */
-        $db = static::$db->from(table: static::$table_default)->having(predicate: $predicate);
+        $db = static::$db->from(table: static::$table)->having(predicate: $predicate);
 
         static::clear_table();
         return $db;
@@ -564,7 +514,7 @@ abstract class Model {
         static::init();
 
         /** @var DB $db */
-        $db = static::$db->from(static::$table_default)->set_params($key, $value);
+        $db = static::$db->from(static::$table)->set_params($key, $value);
 
         static::clear_table();
         return $db;
@@ -607,7 +557,7 @@ abstract class Model {
         static::init();
 
         /** @var DB $db */
-        $db = static::$db->from(static::$table_default)->where_in($field, $values, $logical);
+        $db = static::$db->from(static::$table)->where_in($field, $values, $logical);
 
         static::clear_table();
         return $db;
@@ -630,7 +580,7 @@ abstract class Model {
      */
     public static function select(array|string $fields = "*", string ...$other_fields): DB {
         static::init();
-        $db = static::$db->from(static::$table_default)->select($fields, ...$other_fields);
+        $db = static::$db->from(static::$table)->select($fields, ...$other_fields);
         static::clear_table();
         return $db;
     }
@@ -652,7 +602,7 @@ abstract class Model {
     public static function first(array $params = []): array {
         static::init();
 
-        $data = static::$db->from(static::$table_default)->first($params);
+        $data = static::$db->from(static::$table)->first($params);
 
         static::clear_table();
         return $data;
@@ -682,31 +632,10 @@ abstract class Model {
          * 
          * @var array $data Contiene el resultado de la consulta COUNT.
          */
-        $data = static::$db->from(static::$table_default)->count($column, $test);
+        $data = static::$db->from(static::$table)->count($column, $test);
 
         static::clear_table();
         return $data['count'] ?? 0;
-    }
-
-
-    /**
-     * Almacena los datos en una tabla.
-     *
-     * Este método verifica si hay campos definidos en el objeto y, si es así,
-     * procede a insertar los datos en la tabla asociada utilizando la función 
-     * `insert`. Si no hay campos definidos, devuelve `false` para indicar que 
-     * no se pueden guardar datos.
-     *
-     * @return bool Retorna `true` si los datos se almacenan correctamente en la base de datos, 
-     *              o `false` si no hay campos para guardar.
-     */
-    public function save(): bool {
-
-        if (empty($this->fields)) {
-            return false;
-        }
-
-        return static::insert($this->fields);
     }
 
 
@@ -719,7 +648,7 @@ abstract class Model {
     public static function order_by(string ...$column): DB {
         static::init();
 
-        $db = static::$db->from(static::$table_default)->order_by(...$column);
+        $db = static::$db->from(static::$table)->order_by(...$column);
         static::clear_table();
 
         return $db;
@@ -742,7 +671,12 @@ abstract class Model {
     public static function paginate(int $page = 1, int $rows = 100, array $param = []): Paginate {
         static::init();
 
-        $paginate = static::$db->from(static::$table_default)->paginate($page, $rows, $param);
+        $paginate = static::$db->from(static::$table)->paginate(
+            page: $page,
+            rows: $rows,
+            param: $param
+        );
+
         static::clear_table();
 
         return $paginate;
@@ -761,78 +695,8 @@ abstract class Model {
      * @return void No retorna ningún valor. Se utiliza solo para establecer la configuración inicial.
      */
     protected static function init(): void {
-        static::set_table_name(static::$table ?? static::class);
-
-        /**
-         * Peticiones de usuario.
-         * 
-         * @var DLRequest
-         */
-        $request = DLRequest::get_instance();
-
-        /**
-         * Entradas del usuario
-         * 
-         * @var string|array
-         */
-        $values = $request->get_values();
-
-        if (\is_array($values)) {
-            static::$values = $values;
-        }
-
+        static::set_table_name(static::$query ?? static::class);
         static::$db = DB::get_instance(static::$timezone);
-    }
-
-
-    /**
-     * Permite configurar el ordenamiento por una o varias columnas específicas y un tipo de orden, siendo 'desc' (descendente) el valor predeterminado.
-     * 
-     * Los valores admitidos en `$type` son: `desc` y `asc`
-     * 
-     * - **`desc`:** Para ordenar de forma descendente.
-     * - **`asc`:** Para ordenar deforma ascendente.
-     *
-     * @param string $field Un string que contiene una o más columnas separadas por comas para ordenar.
-     * @param string $type El tipo de orden, con 'desc' (descendente) como valor predeterminado.
-     * @return void
-     */
-    public static function set_order(string $field, string $type = "desc"): void {
-        /**
-         * Patrón de búsqueda de columnas
-         * 
-         * @var string $pattern
-         */
-        $pattern = "/^[a-z][a-z0-9_]+$/i";
-
-        /**
-         * Columnas seleccionadas de una tabla
-         * 
-         * @var array<string> $columns
-         */
-        $columns = explode(",", $field);
-
-        foreach ($columns as &$column) {
-            $column = trim($column);
-
-            if (empty($column)) {
-                continue;
-            }
-
-            /**
-             * Indica si el nombre de columna es inválido
-             * 
-             * @var boolean $is_valid
-             */
-            $is_valid = preg_match($pattern, $column);
-
-            if (!$is_valid) {
-                throw new Error("El nombre de la columna es inválido", 103);
-            }
-        }
-
-        static::$order_by = $columns;
-        static::$order = $type;
     }
 
     /**
@@ -849,7 +713,7 @@ abstract class Model {
          * 
          * @var string $table
          */
-        $table = static::$table_default;
+        $table = static::$table;
 
         /**
          * Base de datos
@@ -881,7 +745,7 @@ abstract class Model {
          * 
          * @var string $table
          */
-        $table = static::$table_default;
+        $table = static::$table;
 
         /**
          * Base de datos
@@ -925,13 +789,6 @@ abstract class Model {
     public static function query(string $query): DB {
         static::init();
 
-        /**
-         * Datos obtenidos de la consulta.
-         * 
-         * @var array $data Contiene los registros resultantes de la consulta.
-         */
-        $data = [];
-
         // Ejecutar la consulta proporcionada
         $db = static::$db->query($query);
 
@@ -961,7 +818,7 @@ abstract class Model {
         static::init();
 
         /** @var string $table */
-        $table = static::$table_default;
+        $table = static::$table;
 
         /** @var DB $db */
         $db = static::$db->from($table)->between(field: $field, range: $range, logical: $logical);

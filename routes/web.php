@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Output\View;
 use DLCore\Core\Validators\SQLIdentifierValidator;
+use DLCore\Database\AbstractModel;
 use DLRoute\Core\Routing\Router;
 use DLRoute\Requests\DLRoute;
 
@@ -65,3 +67,12 @@ DLRoute::get('/testing', function(): void {
     }
     return;
 }, [], 'text/plain');
+
+DLRoute::get('/db', function() {
+    AbstractModel::where(predicate: Predicate::equal(
+        field: 'id',
+        value: '3'
+    ));
+
+    echo PHP_EOL;
+});

@@ -205,11 +205,12 @@ trait QueryBuilder {
      * @throws InvalidArgumentException Si el identificador del campo no es válido.
      */
     public function field_is_null(string $field): static {
-        SQLIdentifierValidator::new($field)->validate(
+        /** @var non-empty-string $analized_field */
+        $analized_field = SQLIdentifierValidator::new($field)->validate(
             method_name: 'QueryBuilder::field_is_null(...)'
-        );
+        )->get_identifier();
 
-        $this->filter = "WHERE {$field} IS NULL";
+        $this->filter = "WHERE {$analized_field} IS NULL";
 
         return $this;
     }
@@ -307,9 +308,9 @@ trait QueryBuilder {
         ValueRange $range,
         LogicalOperator $logical = LogicalOperator::AND
     ): static {
-        SQLIdentifierValidator::new(identifier: $field)->validate(
+        $field = SQLIdentifierValidator::new(identifier: $field)->validate(
             method_name: 'QueryBuilder::between(...)'
-        );
+        )->get_identifier();
 
         static $quantity = 0;
         ++$quantity;
@@ -492,7 +493,7 @@ trait QueryBuilder {
             key: ":{$key}",
             operator: $value
         );
-        
+
         return $this;
     }
 
@@ -564,7 +565,9 @@ trait QueryBuilder {
             $table = "({$table}) AS current_table_" . ++$count;
         }
 
-        return \is_string($table) ? $table : "($query) as current_table_" . ++$count;
+        return \is_string($table)
+            ? $table
+            : "($query) AS current_table_{$count}";
     }
 
 

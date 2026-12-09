@@ -723,7 +723,7 @@ class DB implements SymbolTable {
         }
 
         $this->options = \join(
-            separator: "",
+            separator: " ",
             array: $options
         );
     }
