@@ -777,7 +777,7 @@ abstract class Model {
          */
         $values = $request->get_values();
 
-        if (is_array($values)) {
+        if (\is_array($values)) {
             static::$values = $values;
         }
 
