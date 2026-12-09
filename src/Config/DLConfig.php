@@ -25,8 +25,10 @@
 
 namespace DLCore\Config;
 
+use DLCore\Core\Enums\Drive;
 use DLCore\Core\Parsers\Slug\Path;
 use DLRoute\Requests\DLOutput;
+use DomainException;
 use Error;
 use Exception;
 use InvalidArgumentException;
@@ -34,143 +36,258 @@ use PDO;
 use PDOException;
 
 /**
- * Permitirá capturar todas las variables de entorno.
- * 
+ * Centraliza las operaciones de configuración y conexión con los motores
+ * de bases de datos utilizados por DLCore.
+ *
+ * Este trait proporciona los mecanismos necesarios para recuperar las
+ * credenciales de conexión, identificar el controlador configurado,
+ * generar los Data Source Names (DSN) y establecer conexiones mediante PDO.
+ *
+ * También incorpora funcionalidades para configurar la zona horaria de
+ * las sesiones de base de datos, formatear identificadores SQL según el
+ * motor seleccionado y gestionar los errores producidos durante las
+ * operaciones de conexión y acceso a la base de datos.
+ *
+ * Integra {@see DLEnvironment} para acceder a las variables de entorno
+ * y obtener los parámetros de configuración necesarios.
+ *
  * @package DLCore\Config
- * @author David E Luna <info@dlunire.dev>
- * @copyright (c) 2022 - David E Luna M
- * @license AGPL-3.0 license
+ * @version v0.0.1
+ *
+ * @license AGPL-3.0-or-later
+ * @author David E Luna M
+ *
+ * @copyright Copyright (C) 2026 David E Luna M
  */
 trait DLConfig {
 
     use DLEnvironment;
 
     /**
-     * Motores de base de datos permitidos
+     * Zona horaria que será implementada solamente para SQLite.
      * 
-     * @var non-empty-array<string,true>
+     * @var non-empty-string $timezone
      */
-    private const SUPPORTED_DRIVERS = [
-        "mariadb" => true,
-        "mysql" => true,
-        "sqlite" => true,
-        "pgsql" => true
-    ];
+    protected static string $timezone = "+00:00";
 
     /**
-     * Establece y obtiene una conexión con el motor de base de datos.
-     * @param string $timezone Zona horaria seleccionada
-     * @return PDO
+     * Obtiene una conexión PDO con el motor de base de datos configurado.
+     *
+     * Recupera las credenciales de conexión e identifica el controlador
+     * mediante {@see Drive}. A partir de este, genera el DSN correspondiente
+     * y establece una conexión utilizando PDO.
+     *
+     * Configura PDO para utilizar el modo de excepciones ante errores,
+     * deshabilita las preparaciones emuladas y establece el modo de
+     * recuperación asociativo como formato predeterminado para los
+     * resultados de las consultas.
+     *
+     * Cuando el controlador seleccionado es SQLite, establece la conexión
+     * sin proporcionar credenciales de usuario ni contraseña. Para los
+     * demás motores, utiliza las credenciales recuperadas de la configuración.
+     *
+     * Una vez establecida la conexión, configura la zona horaria de la sesión
+     * mediante {@see self::set_timezone()}.
+     *
+     * @param string $timezone Zona horaria que se establecerá en la sesión
+     *                         de la base de datos. Por defecto, utiliza
+     *                         `+00:00`.
+     *
+     * @return PDO Instancia de la conexión establecida con el motor de
+     *             base de datos.
+     *
+     * @throws DomainException Si el controlador configurado está vacío o
+     *                         no pertenece a los motores admitidos.
+     * @throws PDOException Si se produce un error durante el establecimiento
+     *                      de la conexión o la configuración de PDO.
      */
     public function get_pdo(string $timezone = '+00:00'): PDO {
 
         /**
-         * Credenciales críticas de conexión al servidor de base de datos.
-         * 
-         * @var Credentials
+         * Credenciales de conexión necesarias para establecer la conexión
+         * con el servidor de base de datos.
+         *
+         * @var Credentials $credentials
          */
         $credentials = $this->get_credentials();
 
         /**
-         * Usuario de la base de datos.
-         * 
-         * @var string
+         * Nombre de usuario utilizado para autenticar la conexión.
+         *
+         * @var string $username
          */
         $username = $credentials->get_username();
 
         /**
-         * Contraseña de la base de datos.
-         * 
-         * @var string
+         * Contraseña utilizada para autenticar la conexión.
+         *
+         * @var string $password
          */
         $password = $credentials->get_password();
 
-        $drive = strtolower(trim(
-            $credentials->get_drive()
-        ));
+        /**
+         * Identificador textual del motor de base de datos configurado.
+         *
+         * @var string $drive_string
+         */
+        $drive_string = $credentials->get_drive();
 
         /**
-         * DSN de conexión
-         * 
-         * @var string
+         * Controlador de base de datos reconocido a partir de su identificador.
+         *
+         * @var Drive|null $drive
          */
-        $dsn = $this->get_dsn($drive);
+        $drive = Drive::tryFrom($credentials->get_drive());
 
-        /** @var array $options */
+        if ($drive === null) {
+            throw new DomainException(
+                message: \trim($drive_string) === ''
+                    ? "La configuración «DL_DATABASE_DRIVE» es obligatoria y no puede estar vacía. Se recibió una cadena sin contenido."
+                    : "El motor de base de datos «{$drive_string}» no está soportado.",
+                code: 500
+            );
+        }
+
+        /**
+         * Data Source Name correspondiente al controlador seleccionado.
+         *
+         * @var string $dsn
+         */
+        $dsn = $this->get_dsn(drive: $drive);
+
+        /**
+         * Opciones de configuración de la conexión PDO.
+         *
+         * Establece el modo de gestión de errores mediante excepciones,
+         * deshabilita las preparaciones emuladas y configura el modo de
+         * recuperación asociativo para los resultados de las consultas.
+         *
+         * @var array<int, mixed> $options
+         */
         $options = [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_EMULATE_PREPARES => false,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ];
 
-        /** @var PDO $pdo */
-        $pdo = ($drive == 'sqlite')
+        /**
+         * Instancia de la conexión PDO establecida con el motor seleccionado.
+         *
+         * SQLite utiliza una conexión sin credenciales de autenticación,
+         * mientras que los demás controladores reciben el usuario y la
+         * contraseña configurados.
+         *
+         * @var PDO $pdo
+         */
+        $pdo = ($drive === Drive::SQLite)
             ? new PDO($dsn, null, null, $options)
             : new PDO($dsn, $username, $password, $options);
 
-        $this->set_timezone($drive, $pdo, $timezone);
+        $this->set_timezone(
+            drive: $drive,
+            pdo: $pdo,
+            timezone: $timezone
+        );
 
         return $pdo;
     }
 
     /**
-     * Establece la zona horaria en la sesión de la base de datos según el motor utilizado.
+     * Configura la zona horaria de la sesión de base de datos.
      *
-     * Este método configura la zona horaria en la conexión activa de PDO,
-     * permitiendo que las consultas y operaciones con fechas se ajusten automáticamente
-     * a la zona horaria especificada.
+     * Ejecuta la instrucción SQL correspondiente al motor seleccionado
+     * para establecer la zona horaria de la conexión PDO activa.
      *
-     * @param string $drive    El nombre del motor de base de datos (pgsql, mysql, mariadb).
-     * @param PDO    $pdo      La instancia de la conexión PDO.
-     * @param string $timezone La zona horaria en formato SQL, por defecto '+00:00'.
-     * 
+     * La instrucción utilizada depende del controlador:
+     *
+     * - MySQL y MariaDB: utiliza `SET time_zone`.
+     * - PostgreSQL: utiliza `SET TIME ZONE`.
+     *
+     * Para los controladores que no requieren o no implementan esta
+     * configuración mediante las instrucciones contempladas, no se
+     * ejecuta ninguna operación.
+     *
+     * @param Drive $drive Controlador del motor de base de datos.
+     * @param PDO &$pdo Referencia a la conexión PDO activa.
+     * @param string $timezone Zona horaria que se establecerá en la sesión.
+     *                         Por defecto, utiliza `+00:00`.
+     *
      * @return void
      */
-    private function set_timezone(string $drive, PDO &$pdo, string $timezone = '+00:00'): void {
-        
-        switch ($drive) {
+    private function set_timezone(Drive $drive, PDO &$pdo, string $timezone = '+00:00'): void {
+
+        switch ($drive->value) {
             case 'pgsql':
-                $pdo->exec("SET TIME ZONE '{$timezone}'");
+                $pdo->exec("SET TIME ZONE INTERVAL '{$timezone}' HOUR TO MINUTE");
                 break;
+
             case 'mysql':
             case 'mariadb':
                 $pdo->exec("SET time_zone = '{$timezone}'");
+                break;
+
+            case 'sqlite':
+                self::$timezone = $timezone;
                 break;
         }
     }
 
     /**
-     * Devuelve errores personalizados
+     * Gestiona los errores producidos durante las operaciones de base de datos y el envío de correo electrónico.
      *
-     * @param PDOException|Exception|Error $error Error capturado
-     * @param boolean $mail Correo electrónico
+     * Construye una respuesta de error en formato JSON y establece el código de estado HTTP 500.
+     *
+     * El mensaje principal depende del contexto indicado mediante `$mail`:
+     *
+     * - `true`: identifica el error como un problema durante el envío de correo electrónico.
+     * - `false`: identifica el error como un problema relacionado con las operaciones de base de datos.
+     *
+     * El comportamiento de la respuesta depende del entorno de ejecución.
+     *
+     * En producción, devuelve un mensaje genérico para evitar exponer información interna, registra los detalles
+     * del error mediante {@see Logs::save()} y finaliza la ejecución.
+     *
+     * Fuera de producción, incluye los detalles del error en la respuesta JSON para facilitar las tareas de
+     * diagnóstico y depuración.
+     *
+     * @param PDOException|Exception|Error $error Excepción o error capturado.
+     * @param bool $mail Indica si el error corresponde al envío de correo electrónico. Por defecto, `false`.
      * @return void
      */
     protected function exception(PDOException|Exception|Error $error, bool $mail = false): void {
         header('Content-Type: application/json; charset=utf8', true, 500);
 
         /**
-         * Credenciales
-         * 
-         * @var Credentials
+         * Credenciales y parámetros de configuración del entorno.
+         *
+         * @var Credentials $credentials
          */
         $credentials = $this->get_credentials();
 
         /**
-         * Indica si es modo producción o no.
-         * 
-         * @var boolean
+         * Indica si la aplicación se encuentra en modo de producción.
+         *
+         * @var bool $is_producton
          */
         $is_producton = $credentials->is_production();
 
+        /**
+         * Mensaje principal asociado al contexto del error.
+         *
+         * @var string $message
+         */
         $message = $mail
             ? "Error en el envío del correo electrónico"
             : "Error en la base de datos";
 
         /**
-         * Detalles de error
-         * 
-         * @var array
+         * Estructura de datos que contiene el estado y los detalles del error.
+         *
+         * @var array{
+         *     status: bool,
+         *     error: string,
+         *     details: PDOException|Exception|Error
+         * } $error
          */
         $error = [
             "status" => false,
@@ -189,81 +306,114 @@ trait DLConfig {
     }
 
     /**
-     * Obtiene el Data Source Name (DSN) basado en el tipo de base de datos (driver).
-     * 
-     * Genera un DSN que se utiliza para establecer una conexión con
-     * la base de datos, basándose en las credenciales proporcionadas y el tipo de
-     * base de datos especificado en el parámetro `$drive`.
-     * 
-     * El DSN incluye detalles como el nombre de la base de datos, el host, el puerto,
-     * el conjunto de caracteres y la intercalación. Si el tipo de base de datos no
-     * coincide con los casos especificados, se utilizará el DSN para MySQL por defecto.
-     * 
-     * @param string $drive El tipo de base de datos (`mysql`, `mariadb`, `pgsql`, `sqlite`).
-     * 
-     * @return string El DSN correspondiente al tipo de base de datos.
-     * 
-     * @throws InvalidArgumentException Si el tipo de base de datos no es reconocido.
-     * @throws PDOException Si elije un emotor de base de datos incorrecto.
+     * Genera el Data Source Name (DSN) correspondiente al motor de base de datos seleccionado.
+     *
+     * Recupera las credenciales de conexión y construye la cadena DSN requerida por PDO de acuerdo con
+     * el controlador especificado mediante {@see Drive}.
+     *
+     * La generación del DSN depende del motor seleccionado:
+     *
+     * - MySQL y MariaDB: incluye el nombre de la base de datos, el host, el puerto, el conjunto de caracteres
+     *   y la intercalación.
+     * - PostgreSQL: incluye el nombre de la base de datos, el host y el puerto.
+     * - SQLite: delega la generación de la cadena DSN en {@see self::get_sqlite_dsn()}.
+     *
+     * Antes de construir el DSN, normaliza el nombre de la base de datos eliminando los espacios y los
+     * separadores de directorio situados en sus extremos.
+     *
+     * @param Drive $drive Motor de base de datos para el que se generará
+     *                     el DSN. Por defecto, utiliza {@see Drive::MySQL}.
+     *
+     * @return string DSN correspondiente al controlador seleccionado.
      */
-    private function get_dsn(string $drive = 'mysql'): string {
-        /** @var boolean $is_valid_drive */
-        $is_valid_drive = self::SUPPORTED_DRIVERS[$drive] ?? false;
-
-        if (!$is_valid_drive) {
-            throw new PDOException("El motor de base de datos «{$drive}» no está soportado. En su lugar, elija 'pgsql', 'sqlite', 'mariadb' o 'mysql'");
-        }
+    private function get_dsn(Drive $drive = Drive::MySQL): string {
 
         /**
-         * Obtiene las credenciales necesarias para la conexión con la base de datos.
-         * 
-         * Las credenciales incluyen detalles como el nombre de la base de datos, el host,
-         * el puerto, el conjunto de caracteres y la intercalación.
-         * 
+         * Credenciales necesarias para generar el DSN de conexión.
+         *
+         * Incluyen el nombre de la base de datos, el host, el puerto,
+         * el conjunto de caracteres y la intercalación.
+         *
          * @var Credentials $credentials
          */
         $credentials = $this->get_credentials();
 
-        /** @var string $database El nombre de la base de datos. */
+        /**
+         * Nombre de la base de datos a la que se establecerá la conexión.
+         *
+         * @var string $database
+         */
         $database = $credentials->get_database();
 
-        /** @var string $host La dirección del servidor de base de datos. */
+        /**
+         * Dirección del servidor de base de datos.
+         *
+         * @var string $host
+         */
         $host = $credentials->get_host();
 
-        /** @var int $port El puerto de conexión al servidor de base de datos. */
+        /**
+         * Puerto de conexión al servidor de base de datos.
+         *
+         * @var int $port
+         */
         $port = $credentials->get_port();
 
-        /** @var string $charset El conjunto de caracteres utilizado en la base de datos. */
+        /**
+         * Conjunto de caracteres utilizado por la conexión.
+         *
+         * @var string $charset
+         */
         $charset = $credentials->get_charset();
 
-        /** @var string $collation La intercalación utilizada en la base de datos. */
+        /**
+         * Intercalación utilizada por la conexión.
+         *
+         * @var string $collation
+         */
         $collation = $credentials->get_collation();
 
-        $database = trim($database);
-        $database = trim($database, "\/\\");
-        
-        /** @var string $mysql El DSN para MySQL/MariaDB. */
+        $database = \trim($database);
+        $database = \trim($database, "\/\\");
+
+        /**
+         * DSN correspondiente a los motores MySQL y MariaDB.
+         *
+         * @var string $mysql
+         */
         $mysql = "mysql:dbname={$database};host={$host};port={$port};charset={$charset};collation={$collation}";
 
-        /** @var string $dsn El DSN que se genera según el tipo de base de datos. */
-        $dsn = match ($drive) {
+        /**
+         * DSN generado de acuerdo con el controlador seleccionado.
+         *
+         * @var string $dsn
+         */
+        $dsn = match ($drive->value) {
             "mysql", "mariadb" => $mysql,
             "pgsql" => "pgsql:dbname={$database};host={$host};port={$port}",
-            "sqlite", "sqlite3" => $this->get_sqlite_dsn(database: $database),
-            default => $mysql
+            "sqlite", "sqlite3" => $this->get_sqlite_dsn(database: $database)
         };
 
         return $dsn;
     }
 
     /**
-     * Obtiene el DSN (Data Source Name) para una base de datos SQLite.
+     * Genera el Data Source Name (DSN) correspondiente a una base de datos SQLite.
      *
-     * Este método crea el directorio de almacenamiento de la base de datos SQLite si no existe
-     * y devuelve la cadena DSN necesaria para la conexión con PDO.
+     * Construye la ruta de almacenamiento de la base de datos y garantiza la existencia del directorio
+     * contenedor mediante {@see Path::ensure_container_dir()}.
+     *
+     * Si el nombre de la base de datos está vacío o contiene únicamente espacios, utiliza `default` como
+     * nombre predeterminado.
+     *
+     * Posteriormente, resuelve la ruta del archivo mediante {@see Path::resolve()} y construye la cadena
+     * DSN requerida por PDO para establecer la conexión con SQLite.
+     *
+     * El archivo de base de datos utiliza la extensión `.sqlite` y se almacena dentro del directorio `/db`.
      *
      * @param string $database Nombre de la base de datos sin extensión.
-     * @return string DSN de la base de datos SQLite en formato `sqlite:/ruta/a/la/base_de_datos.sqlite`.
+     *
+     * @return string DSN de SQLite en formato `sqlite:/ruta/a/la/base_de_datos.sqlite`.
      */
     private function get_sqlite_dsn(string $database): string {
 
@@ -271,51 +421,92 @@ trait DLConfig {
             $database = "default";
         }
 
-        /** @var non-empty-string $db */
+        /**
+         * Ruta relativa del archivo de base de datos SQLite.
+         *
+         * @var non-empty-string $relative_db
+         */
         $relative_db = "/db/{$database}.sqlite";
 
         Path::ensure_container_dir($relative_db);
-        
-        /** @var non-empty-string $db */
+
+        /**
+         * Ruta resuelta del archivo de base de datos SQLite.
+         *
+         * @var non-empty-string $db
+         */
         $db = Path::resolve($relative_db);
 
         return "sqlite:{$db}";
     }
 
     /**
-     * Devuelve el campo formateado en función del motor de base de datos seleccionado.
-     * 
-     * Este método aplica el formato adecuado a un nombre de campo según el motor de base de datos 
-     * que se esté utilizando. Se emplean diferentes tipos de comillas para evitar conflictos con 
-     * palabras reservadas en distintos motores de bases de datos.
+     * Formatea un identificador SQL de acuerdo con el motor de base
+     * de datos configurado.
      *
-     * ## Motores soportados:
-     * - **MariaDB / MySQL:** Usa comillas invertidas (` `).
-     * - **PostgreSQL / SQLite:** Usa comillas dobles (" ").
+     * Aplica el delimitador de identificadores correspondiente al
+     * controlador seleccionado, permitiendo utilizar nombres de campos
+     * que puedan coincidir con palabras reservadas del motor.
      *
-     * @param string $field Campo a ser formateado.
-     * @return string Campo formateado con las comillas adecuadas según el motor de base de datos.
-     * 
-     * @throws InvalidArgumentException Si el campo `$field` está vacío.
-     * 
-     * @author David E Luna M. <https://github.com/dlunire>
-     * @license MIT
+     * El formato aplicado depende del controlador:
+     *
+     * - MySQL y MariaDB: utiliza comillas invertidas (`` ` ``).
+     * - PostgreSQL y SQLite: utiliza comillas dobles (`"`).
+     *
+     * Antes de aplicar el formato, elimina los espacios en blanco
+     * situados al principio y al final del identificador.
+     *
+     * @param string $field Identificador SQL que se desea formatear.
+     *
+     * @return string Identificador SQL delimitado según el motor seleccionado.
+     *
+     * @throws InvalidArgumentException Si el identificador está vacío.
+     * @throws DomainException Si el controlador configurado está vacío
+     *                         o no pertenece a los motores admitidos.
      */
     protected function get_field(string $field): string {
-        $field = trim($field);
+        $field = \trim($field);
 
-        if (empty($field)) {
-            throw new InvalidArgumentException("El campo \$field no puede estar vacío");
+        if ($field === '') {
+            throw new InvalidArgumentException("El campo «\$field» es requerido");
         }
 
-        /** @var Credentials $credentials */
+        /**
+         * Credenciales y parámetros de configuración del entorno.
+         *
+         * @var Credentials $credentials
+         */
         $credentials = $this->get_credentials();
 
-        /** @var string $drive Motor de base de datos en uso */
-        $drive = $credentials->get_drive();
+        /**
+         * Identificador textual del motor de base de datos configurado.
+         *
+         * @var string $drive_string
+         */
+        $drive_string = $credentials->get_drive();
 
-        /** @var string $new_field Campo con el formato adecuado */
-        $new_field = match ($drive) {
+        /**
+         * Controlador reconocido a partir de su identificador textual.
+         *
+         * @var Drive|null $drive
+         */
+        $drive = Drive::tryFrom($drive_string);
+
+        if ($drive === null) {
+            throw new DomainException(
+                message: \trim($drive_string) === ''
+                    ? "La configuración «DL_DATABASE_DRIVE» es obligatoria y no puede estar vacía. Se recibió una cadena sin contenido."
+                    : "El motor de base de datos «{$drive_string}» no está soportado.",
+                code: 500
+            );
+        }
+
+        /**
+         * Identificador SQL delimitado de acuerdo con el motor seleccionado.
+         *
+         * @var string $new_field
+         */
+        $new_field = match ($drive->value) {
             "mariadb", "mysql" => "`{$field}`",
             "pgsql", "sqlite", "sqlite3" => "\"{$field}\"",
             default => "`{$field}`",

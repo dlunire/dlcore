@@ -590,7 +590,7 @@ class DB implements SymbolTable {
     private function create(array $fields, bool $test = false, string $operation = self::INSERT): string|bool {
         $table = $this->table;
 
-        /** @var string $drive */
+        /** @var Credentials $drive */
         $drive = $this->get_credentials();
 
         if ($this->empty($table)) {
@@ -602,13 +602,14 @@ class DB implements SymbolTable {
         $values = [];
 
         foreach ($fields as $key => $value) {
-            if (is_string($key)) {
+            if (\is_string($key)) {
                 array_push($keys, $this->get_field_quote($key));
-                array_push($new_keys, ":$key");
-                $values[":" . $key] = $value;
+                array_push($new_keys, ":{$key}");
+
+                $values[":{$key}"] = $value;
             }
 
-            if (is_array($value) && is_numeric($key)) {
+            if (\is_array($value) && is_numeric($key)) {
                 $register = [];
 
                 foreach ($value as $new_key => $new_value) {
@@ -624,18 +625,18 @@ class DB implements SymbolTable {
             }
         }
 
-        $this->select = join(", ", $keys);
+        $this->select = \join(separator: ", ", array: $keys);
         $this->values = $values;
-        $this->new_keys = join(", ", $new_keys);
+        $this->new_keys = \join(separator: ", ", array: $new_keys);
 
-        $query = in_array($drive, self::DRIVERS)
+        $query = \in_array($drive, self::DRIVERS)
             ? "{$operation} INTO `{$this->table}` ({$this->select}) VALUES ({$this->new_keys})"
             : "{$operation} INTO {$this->table} ({$this->select}) VALUES ({$this->new_keys})";
 
         if (!$test) {
             $stmt = $this->pdo->prepare($query);
 
-            if (array_key_exists(0, $this->values)) {
+            if (\array_key_exists(0, $this->values)) {
                 $this->pdo->beginTransaction();
 
                 foreach ($this->values as $register) {
@@ -912,7 +913,7 @@ class DB implements SymbolTable {
         $this->clean();
         $this->customized = true;
         $this->custom = true;
-        $this->query = trim($query);
+        $this->query = \trim($query);
 
         return $this;
     }
@@ -1101,5 +1102,18 @@ class DB implements SymbolTable {
         self::$instance->clean();
 
         return self::$instance;
+    }
+
+    /**
+     * Devuelve una instancia de DB
+     * 
+     * @param string $timezone Zona horaria elegida
+     * @return self
+     */
+    public static function new(string $timezone = '+00:00'): self {
+        return new self(
+            timezone: $timezone
+
+        );
     }
 }

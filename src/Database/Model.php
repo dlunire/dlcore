@@ -130,7 +130,7 @@ abstract class Model {
      *
      * @var string $timezone
      */
-    protected static string $timezone = '+00:00';
+    protected static string $timezone = "+00:00";
 
 
     public function __construct() {
