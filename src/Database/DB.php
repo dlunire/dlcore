@@ -693,8 +693,8 @@ class DB implements SymbolTable {
     private function set_options(): void {
         $options = [];
 
-        if (!($this->empty($this->where))) {
-            array_push($options, " " . $this->where);
+        if (!($this->empty($this->filter))) {
+            array_push($options, " " . $this->filter);
         }
 
         if (!is_null($this->group_by)) {
@@ -721,6 +721,7 @@ class DB implements SymbolTable {
      * @return string|null
      */
     private function get_limit(): ?string {
+        /** @var int|string $limit */
         $limit = $this->limit;
 
         // -1 / "-1" = sin cláusula LIMIT (p. ej. all() o ilimitado explícito)
@@ -728,8 +729,12 @@ class DB implements SymbolTable {
             return null;
         }
 
-        $limit_str = is_string($limit) ? trim($limit) : (string) $limit;
-        $is_limit = ((int) $limit_str > 0) || ($limit_str === '0') || str_contains($limit_str, ',');
+        $limit_str = \is_string($limit)
+            ? \trim($limit)
+            : (string) $limit;
+
+        /** @var boolean $is_limit */
+        $is_limit = ((int) $limit_str > 0) || ($limit_str === '0') || \str_contains($limit_str, ',');
 
         if (!$is_limit) {
             return null;
@@ -740,16 +745,16 @@ class DB implements SymbolTable {
         $parts = explode(",", $limit);
 
         if (\count($parts) < 2) {
-            $this->set_params("limit", (int) $limit);
+            $this->set_params(key: "limit", value: (int) $limit);
             return "LIMIT :limit";
         }
 
         foreach ($parts as &$part) {
-            if (!is_string($part)) {
+            if (!\is_string($part)) {
                 continue;
             }
 
-            $part = trim($part);
+            $part = \trim($part);
         }
 
         /** @var string|int $offset */
@@ -758,8 +763,8 @@ class DB implements SymbolTable {
         /** @var string|int $rows */
         $rows = $parts[1];
 
-        $this->set_params("offset", (int) $offset)
-            ->set_params("rows", (int) $rows);
+        $this->set_params(key: "offset", value: (int) $offset)
+            ->set_params(key: "rows", value: (int) $rows);
 
         /** Credenciales del sistema */
         $credentials = $this->get_credentials();
@@ -826,7 +831,7 @@ class DB implements SymbolTable {
      */
     public function where(Predicate $predicate): self {
         $this->set_conditions($this->conditions, $predicate);
-        $this->where = "WHERE " . implode(" ", $this->conditions);
+        $this->filter = "WHERE " . implode(" ", $this->conditions);
         return $this;
     }
 
@@ -879,7 +884,7 @@ class DB implements SymbolTable {
     public function having(Predicate $predicate): self {
         $this->set_conditions($this->conditions, $predicate);
 
-        $this->where = "HAVING " . implode(" ", $this->conditions);
+        $this->filter = "HAVING " . implode(" ", $this->conditions);
         return $this;
     }
 
@@ -1005,7 +1010,7 @@ class DB implements SymbolTable {
          * 
          * @var string $where
          */
-        $where = \trim($this->where);
+        $where = \trim($this->filter);
 
         $column = \trim($column);
 

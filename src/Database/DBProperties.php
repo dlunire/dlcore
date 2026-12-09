@@ -115,11 +115,14 @@ trait DBProperties {
     protected \PDO $pdo;
 
     /**
-     * Se almacena la definición de una estructura condicional en una estructura SQL.
+     * Almacena la expresión condicional utilizada para filtrar los resultados de una consulta SQL.
      *
-     * @var string
+     * Contiene la definición de las condiciones de filtrado que se incorporarán
+     * a la consulta durante su construcción.
+     *
+     * @var string $filter
      */
-    protected string $where = "";
+    protected string $filter = "";
 
     /**
      * Determina el límite de registros a devolver.

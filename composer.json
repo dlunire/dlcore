@@ -22,7 +22,7 @@
     ],
     "minimum-stability": "stable",
     "require": {
-        "php": ">=8.2",
+        "php": ">=8.3",
         "league/commonmark": "^2.8",
         "phpmailer/phpmailer": "^7.1",
         "michelf/php-markdown": "^2.0",

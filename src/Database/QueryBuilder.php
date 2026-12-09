@@ -27,10 +27,8 @@ namespace DLCore\Database;
 
 use DLCore\Config\DLConfig;
 use DLCore\Core\Data\DTO\ValueRange;
-use DLCore\Core\Data\SQL\Operator;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
-use DLCore\Core\Enums\Equality;
 use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLCore\Core\Validators\SQLIdentifierValidator;
@@ -151,27 +149,34 @@ trait QueryBuilder {
     }
 
     /**
-     * Agrupa por
+     * Establece las columnas utilizadas para agrupar los resultados de una consulta SQL.
      *
-     * @param string $column_name
-     * @return self
+     * Valida los identificadores recibidos, asociando los posibles errores al método
+     * de origen, y construye la cláusula GROUP BY mediante una lista de columnas
+     * separadas por comas.
+     *
+     * @param string ...$columns_name Nombres de las columnas por las que se agruparán
+     *                                los resultados.
+     *
+     * @return static Instancia actual para permitir el encadenamiento de métodos.
      */
-    public function group_by(string ...$column_name): DB {
-
-        /**
-         * Consulta SQL
-         * 
-         * @var string $query
-         */
-        $query = $this->query;
+    public function group_by(string ...$columns_name): static {
+        foreach ($columns_name as $field) {
+            SQLIdentifierValidator::new(identifier: $field)->validate(
+                method_name: 'QueryBuilder::group_by(..)'
+            );
+        }
 
         /**
          * Cadena de columna por la cual se va a agrupar la consulta
          * 
          * @var string $columns
          */
-        $columns = implode(', ', $column_name);
-        $columns = trim($columns);
+        $columns = join(
+            separator: ", ",
+            array: $columns_name
+        );
+
         $this->group_by = " GROUP BY {$columns}";
 
         return $this;
@@ -188,66 +193,74 @@ trait QueryBuilder {
     }
 
     /**
-     * Establece una consulta que permite devolver registros en función de un campo con valor nulo previamente seleccionado.
+     * Establece una condición para seleccionar los registros cuyo campo tenga un valor NULL.
      *
-     * Este método permite establecer una condición en la consulta SQL para filtrar los registros donde el valor de un campo específico sea `NULL`.
-     * El campo se pasa como parámetro, y la consulta resultante incluirá la cláusula `WHERE {campo} IS NULL`.
-     * 
-     * @param string $field El nombre del campo o columna que se evaluará para verificar si su valor es `NULL`.
-     * @return DB Retorna la instancia de la clase `DB` para permitir encadenar más métodos sobre la consulta.
-     * 
-     * @throws InvalidArgumentException
+     * Valida el identificador recibido, asociando los posibles errores al método de origen,
+     * y construye la cláusula WHERE mediante el operador IS NULL.
+     *
+     * @param string $field Nombre del campo o columna cuyo valor se evaluará.
+     *
+     * @return static Instancia actual para permitir el encadenamiento de métodos.
+     *
+     * @throws InvalidArgumentException Si el identificador del campo no es válido.
      */
-    public function field_is_null(string $field): DB {
+    public function field_is_null(string $field): static {
         SQLIdentifierValidator::new($field)->validate(
             method_name: 'QueryBuilder::field_is_null(...)'
         );
 
-        $this->where = "WHERE {$field} IS NULL";
+        $this->filter = "WHERE {$field} IS NULL";
 
         return $this;
     }
 
     /**
-     * Agrega una condición "WHERE IN" a la consulta SQL.
+     * Agrega una condición IN a la consulta SQL.
      *
-     * Permite filtrar resultados según un conjunto de valores en un campo específico
-     * de la base de datos. Si ya existen condiciones previas, esta se une a ellas con
-     * el operador lógico indicado, que es un {@see LogicalOperator} (`AND` u `OR`).
+     * Permite filtrar los resultados según un conjunto de valores asociados a un campo
+     * específico. El identificador del campo se valida antes de construir la condición.
+     *
+     * Si existen condiciones previas, la nueva condición se incorpora utilizando el operador
+     * lógico indicado: AND u OR. En caso contrario, se establece como la primera condición
+     * de la consulta.
+     *
+     * Los valores se procesan mediante get_string_values(), que genera la representación necesaria
+     * para incorporarlos a la cláusula IN.
      *
      * Ejemplo de uso:
      * ```php
-     * $queryBuilder->where_in('campo', ['valor1', 'valor2', 'valor3']);
+     * $query_builder->where_in('campo', ['valor1', 'valor2', 'valor3']);
      *
-     * // Unida a las condiciones previas con OR:
-     * $queryBuilder->where_in('campo', ['valor1', 'valor2'], LogicalOperator::OR);
+     * // Combinar con las condiciones anteriores mediante OR:
+     * $query_builder->where_in(
+     *     'campo',
+     *     ['valor1', 'valor2'],
+     *     LogicalOperator::OR
+     * );
      * ```
      *
      * Generará una cláusula SQL similar a:
      * ```sql
-     * WHERE campo IN (:in_campo1, :in_campo2, :in_campo3)
+     * WHERE campo IN (...)
      *
      * -- Con condiciones previas y LogicalOperator::OR:
-     * WHERE ... OR campo IN (:in_campo1, :in_campo2)
+     * WHERE ... OR campo IN (...)
      * ```
      *
-     * Donde `:in_campo1`, `:in_campo2` y `:in_campo3` son los marcadores de posición
-     * de cada valor.
+     * @param string          $field   Nombre del campo sobre el que se aplicará la condición.
+     * @param array           $values  Valores que se utilizarán en la cláusula IN.
+     * @param LogicalOperator $logical Operador lógico para combinar la condición con las anteriores.
+     *                                 Por defecto, LogicalOperator::AND.
      *
-     * @param string          $field   Nombre del campo sobre el cual se aplicará la condición.
-     * @param string[]        $values  Lista de valores para la cláusula "IN".
-     * @param LogicalOperator $logical Operador lógico para combinar condiciones.
-     *                                 Por defecto es `LogicalOperator::AND`.
+     * @return static Instancia actual para permitir el encadenamiento de métodos.
      *
-     * @return DB Devuelve una instancia `DB` para permitir el encadenamiento.
+     * @since v0.1.63 Se modificó la firma para recibir un array de valores en lugar de
+     *                parámetros individuales y se incorporó el operador lógico como
+     *                tercer parámetro.
      *
-     * @since v0.1.63 Se actualizó la firma del método para aceptar un array de valores en lugar
-     *                de parámetros individuales y se agregó un tercer parámetro para definir
-     *                el operador lógico.
-     * 
-     * @throws InvalidSQLFormatException
+     * @throws InvalidSQLFormatException Si los valores proporcionados no cumplen el formato SQL esperado.
      */
-    public function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): DB {
+    public function where_in(string $field, array $values, LogicalOperator $logical = LogicalOperator::AND): static {
         SQLIdentifierValidator::new($field)->validate(
             method_name: 'QueryBuilder::where_in(...)'
         );
@@ -262,7 +275,7 @@ trait QueryBuilder {
         }
 
         $this->conditions[] = $condition;
-        $this->where = "WHERE " . implode(" ", $this->conditions);
+        $this->filter = "WHERE " . join(separator: " ", array: $this->conditions);
 
         return $this;
     }
@@ -285,11 +298,15 @@ trait QueryBuilder {
      * @param LogicalOperator $logical Operador lógico opcional (`LogcalOperator::AND` por defecto).
      *                        Permite combinar con otras condiciones existentes.
      * 
-     * @return DB Retorna la instancia actual para permitir encadenamiento de métodos.
+     * @return static Retorna la instancia actual para permitir encadenamiento de métodos.
      * 
      * @throws InvalidSQLFormatException Si el campo `$field` contiene bytes inválidos.
      */
-    public function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DB {
+    public function between(
+        string $field,
+        ValueRange $range,
+        LogicalOperator $logical = LogicalOperator::AND
+    ): static {
         SQLIdentifierValidator::new(identifier: $field)->validate(
             method_name: 'QueryBuilder::between(...)'
         );
@@ -303,10 +320,17 @@ trait QueryBuilder {
         /** @var string $to_name Nombre del parámetro para el valor final del rango */
         $to_name = "to_{$quantity}";
 
-        $this->set_params($from_name, $range->from);
-        $this->set_params($to_name, $range->to);
+        $this->set_params(
+            key: $from_name,
+            value: $range->from
+        );
 
-        $field = $this->get_field($field);
+        $this->set_params(
+            key: $to_name,
+            value: $range->to
+        );
+
+        $field = $this->get_field(field: $field);
 
         /** @var string $condition Condición BETWEEN generada */
         $condition = "{$field} BETWEEN :{$from_name} AND :{$to_name}";
@@ -316,7 +340,7 @@ trait QueryBuilder {
         }
 
         $this->conditions[] = $condition;
-        $this->where = "WHERE " . join(
+        $this->filter = "WHERE " . join(
             separator: " ",
             array: $this->conditions
         );
@@ -364,24 +388,28 @@ trait QueryBuilder {
     }
 
     /**
-     * Construye la consulta condicional `where` estableciendo la condición.
+     * Construye y almacena una expresión condicional a partir de un predicado.
      *
-     * @param array $conditions Condicionales almacenadas.
-     * @param Predicate $predicate Predicado de las condiciones establecidas
+     * Obtiene la clave del parámetro asociado al predicado y construye la expresión utilizando
+     * el campo y el operador definidos. Si existen condiciones previas, incorpora el operador
+     * lógico correspondiente antes de agregar la nueva expresión.
+     *
+     * Las condiciones se almacenan directamente en el array recibido por referencia.
+     *
+     * @param array     $conditions Colección de expresiones condicionales almacenadas.
+     * @param Predicate $predicate  Predicado que define el campo, operador, valor y operador
+     *                              lógico de la condición.
+     *
      * @return void
      */
     protected function set_conditions(array &$conditions, Predicate $predicate) {
 
         /** @var non-empty-string|null $key */
         $key = $this->get_param_key(
-            field: $predicate->field,
-            operator: $predicate->operator->value,
-            value: $predicate->value
+            predicate: $predicate
         );
 
         /** @var string $condition */
-        $condition = "";
-
         $condition = $key
             ? "{$predicate->field} {$predicate->operator->value} {$key}"
             : "{$predicate->field} {$predicate->operator->value}";
@@ -394,31 +422,37 @@ trait QueryBuilder {
     }
 
     /**
-     * Establece y devuelve el parámetro con el valor asociado a una clave de tipo :key.
+     * Genera y registra una clave de parámetro asociada a un predicado.
      *
-     * @param string $field Campo o columna de la tabla.
-     * @param string $operator Operator o valor según sea el caso.
-     * @param string|null $value Valor de la consulta.
-     * @return string|null
+     * Mantiene un contador incremental por nombre de campo para generar claves diferenciadas,
+     * evitando reutilizar la misma clave cuando un campo aparece en varias condiciones.
+     *
+     * La clave generada se utiliza para registrar el operador y el valor del predicado mediante
+     * set_param_key().
+     *
+     * @param Predicate $predicate Predicado del que se obtendrán el campo, el operador y el
+     *                             valor asociados al parámetro.
+     *
+     * @return string Clave del parámetro generado.
      */
-    private function get_param_key(string $field, string $operator, ?string $value): ?string {
-
-        if ($this->is_null_operator($operator)) {
-            return null;
-        }
-
+    private function get_param_key(Predicate $predicate): ?string {
         static $counters = [];
 
-        if (!isset($counters[$field])) {
-            $counters[$field] = 0;
+        if (!isset($counters[$predicate->field])) {
+            $counters[$predicate->field] = 0;
         }
 
-        ++$counters[$field];
+        ++$counters[$predicate->field];
 
         /** @var string $key */
-        $key = ":{$field}" . $counters[$field];
+        $key = ":{$predicate->field}" . $counters[$predicate->field];
 
-        $this->set_param_key($key, $operator, $value);
+        $this->set_param_key(
+            key: $key,
+            operator: $predicate->operator->value,
+            value: $predicate->value
+        );
+
         return $key;
     }
 
@@ -451,10 +485,14 @@ trait QueryBuilder {
      *
      * @param string $key Nombre del parámetro sin el prefijo ':'.
      * @param string $value Valor asignado al parámetro.
-     * @return DB Retorna la instancia actual de DB para permitir el encadenamiento de métodos.
+     * @return static Retorna la instancia actual de DB para permitir el encadenamiento de métodos.
      */
-    public function set_params(string $key, string $value): DB {
-        $this->set_param_key(":{$key}", $value);
+    public function set_params(string $key, string $value): static {
+        $this->set_param_key(
+            key: ":{$key}",
+            operator: $value
+        );
+        
         return $this;
     }
 
@@ -484,7 +522,7 @@ trait QueryBuilder {
         /** @var string[] $null_operators */
         $null_operators = ["IS NULL", "IS NOT NULL", "IS TRUE", "IS FALSE"];
 
-        return in_array($operator, $null_operators, true);
+        return \in_array($operator, $null_operators, true);
     }
 
     /**
@@ -548,7 +586,7 @@ trait QueryBuilder {
 
         // Restablece las propiedades de la consulta
         $this->fields = "*";
-        $this->where = "";
+        $this->filter = "";
         $this->query = "";
         $this->custom = false;
         $this->param = [];
