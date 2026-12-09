@@ -55,7 +55,7 @@ use PDOException;
  * @version v0.0.1
  *
  * @license AGPL-3.0-or-later
- * @author David E Luna M
+ * @author David E Luna M <info@dlunire.dev>
  *
  * @copyright Copyright (C) 2026 David E Luna M
  */
