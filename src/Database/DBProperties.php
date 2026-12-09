@@ -26,258 +26,296 @@
 namespace DLCore\Database;
 
 /**
- * Continene las propiedades y en algunos casos, métodos de la base de datos.
- * 
- * @package DLCore\Database;
- * 
+ * Proporciona las propiedades compartidas para la construcción y ejecución
+ * de consultas SQL en la capa de acceso a datos.
+ *
+ * Este trait centraliza las constantes que identifican las operaciones SQL
+ * y el estado interno utilizado por el constructor de consultas. Incluye
+ * propiedades para gestionar la conexión PDO, las cláusulas de consulta,
+ * los parámetros, los campos seleccionados y las operaciones de escritura.
+ *
+ * @package DLCore\Database
  * @author David E Luna M <davidlunamontilla@gmail.com>
- * @copyright 2023 David E Luna M
- * @license AGPL-3.0 license
+ * @copyright 2026 David E Luna M
+ * @license AGPL-3.0-or-later
  */
 trait DBProperties {
 
     /**
-     * Constante que representa la operación de inserción en una consulta SQL.
-     * 
-     * Esta constante se utiliza para indicar que la operación que se va a realizar es una inserción de datos en la base de datos.
-     * Se utiliza en consultas de tipo `INSERT INTO`.
-     * 
+     * Identificador de la operación SQL de inserción.
+     *
+     * Se utiliza para construir sentencias `INSERT`.
+     *
      * @var string
      */
     protected const string INSERT = 'INSERT';
 
     /**
-     * Define la acción de reemplazo en las consultas SQL.
+     * Identificador de la operación SQL de reemplazo.
      *
-     * Esta constante se utiliza para especificar que la operación en una consulta SQL debe
-     * ser un reemplazo en lugar de una inserción o actualización normal. El comando `REPLACE`
-     * funciona similar a un `INSERT`, pero si un registro con una clave primaria existente
-     * ya está presente, este registro será reemplazado por el nuevo, en lugar de causar un error
-     * de clave duplicada.
-     *
-     * En este ejemplo, si los valores para la clave primaria ya existen, el registro será reemplazado
-     * por los nuevos valores.
+     * Se utiliza para construir sentencias `REPLACE`. Esta operación permite
+     * insertar un registro o reemplazar uno existente cuando se produce una
+     * coincidencia con una clave única o primaria, según las reglas del motor
+     * de base de datos.
      *
      * @var string
      */
     protected const string REPLACE = 'REPLACE';
 
-
     /**
-     * Constante que representa la operación de selección en una consulta SQL.
-     * 
-     * Esta constante se utiliza para indicar que la operación que se va a realizar es una consulta de selección de datos desde la base de datos.
-     * Se utiliza en consultas de tipo `SELECT`.
-     * 
+     * Identificador de la operación SQL de selección.
+     *
+     * Se utiliza para construir sentencias `SELECT`.
+     *
      * @var string
      */
     protected const string SELECT = 'SELECT';
 
     /**
-     * Constante que representa la operación de actualización en una consulta SQL.
-     * 
-     * Esta constante se utiliza para indicar que la operación que se va a realizar es una actualización de datos en la base de datos.
-     * Se utiliza en consultas de tipo `UPDATE`.
-     * 
+     * Identificador de la operación SQL de actualización.
+     *
+     * Se utiliza para construir sentencias `UPDATE`.
+     *
      * @var string
      */
     protected const string UPDATE = 'UPDATE';
 
     /**
-     * Constante que representa la operación de eliminación en una consulta SQL.
-     * 
-     * Esta constante se utiliza para indicar que la operación que se va a realizar es una eliminación de datos en la base de datos.
-     * Se utiliza en consultas de tipo `DELETE`.
-     * 
+     * Identificador de la operación SQL de eliminación.
+     *
+     * Se utiliza para construir sentencias `DELETE`.
+     *
      * @var string
      */
     protected const string DELETE = 'DELETE';
 
     /**
-     * Motores de base de datos compatibles con la sentencia REPLACE INTO.
+     * Motores de base de datos compatibles con la sentencia `REPLACE INTO`.
      *
-     * @const string[] DRIVERS Lista de motores soportados.
+     * @var array<int, string>
      */
     protected const array DRIVERS = ['mysql', 'mariadb'];
 
     /**
-     * Indica si la consulta actual es para obtener la lista de tablas de la base de datos.
+     * Indica si la consulta actual corresponde a la obtención de las tablas
+     * disponibles en la base de datos.
      *
-     * @var bool $show_tables
+     * @var bool
      */
     protected bool $show_tables = false;
 
     /**
-     * Objeto PDO
+     * Conexión activa con la base de datos.
+     *
+     * Almacena la instancia de PDO utilizada para ejecutar las consultas SQL.
      *
      * @var \PDO
      */
     protected \PDO $pdo;
 
     /**
-     * Almacena la expresión condicional utilizada para filtrar los resultados de una consulta SQL.
+     * Expresión SQL correspondiente a las condiciones de filtrado.
      *
-     * Contiene la definición de las condiciones de filtrado que se incorporarán
-     * a la consulta durante su construcción.
+     * Almacena las condiciones que se incorporarán a la cláusula `WHERE`
+     * durante la construcción de la consulta.
      *
-     * @var string $filter
+     * @var string
      */
     protected string $filter = "";
 
     /**
-     * Determina el límite de registros a devolver.
-     * `-1` = sin límite explícito del builder (antes de aplicar el tope de seguridad en get()).
+     * Cantidad máxima de registros que debe devolver la consulta.
      *
-     * @var integer|string
+     * El valor `-1` indica que no se ha establecido un límite explícito
+     * mediante el constructor de consultas. El límite efectivo puede estar
+     * condicionado por las restricciones de seguridad aplicadas durante
+     * la recuperación de resultados.
+     *
+     * @var int|string
      */
     protected int|string $limit = -1;
 
     /**
-     * Si es true, `get()` no aplica el tope de seguridad (uso de `all()`).
+     * Determina si se permite recuperar registros sin aplicar el límite
+     * de seguridad establecido para las consultas ordinarias.
      *
      * @var bool
      */
     protected bool $allow_unlimited = false;
 
     /**
-     * Lugar donde se define si la estructura SQL se trata de una actualización.
+     * Fragmento SQL correspondiente a una operación de actualización.
      *
      * @var string
      */
     protected string $update = "";
 
     /**
-     * Lugar donde almacena la definción de una estructura SQL para la eliminación de registros.
+     * Fragmento SQL correspondiente a una operación de eliminación.
      *
      * @var string
      */
     protected string $delete = "";
 
     /**
-     * Lugar donde se almacena la definición de la estructura SQL para insertar nuevos registros.
+     * Fragmento SQL correspondiente a una operación de inserción.
      *
      * @var string
      */
     protected string $insert = "";
 
     /**
-     * Definición de la estructura SQL donde se define la consulta de datos en una tabla.
+     * Expresión SQL que representa los campos de la consulta.
      *
-     * @var string
+     * Se utiliza para almacenar la lista de columnas que se incorporará
+     * a la sentencia SQL. Su valor inicial `*` representa la selección
+     * de todas las columnas.
+     *
+     * @var non-empty-string
      */
-    protected string $select = '';
+    protected string $select = "*";
 
     /**
-     * Los campos del formulario que se van a utilizar para 
+     * Almacena los identificadores de los campos definidos por el usuario.
      *
-     * @var array|string
+     * Mantiene dos representaciones de los campos seleccionados:
+     *
+     * - `validate`: índice asociativo utilizado para identificar y detectar
+     *   campos duplicados.
+     * - `select`: lista ordenada que conserva la secuencia de los campos
+     *   recibidos y permite construir la expresión SQL de selección.
+     *
+     * La estructura permanece vacía mientras no se haya definido una
+     * selección personalizada.
+     *
+     * @var array{
+     *     validate: array<string, non-empty-string>,
+     *     select: array<int, non-empty-string>
+     * }
      */
-    public array|string $fields = "*";
+    protected array $fields = [];
 
     /**
-     * Nombre de la tabla con la que se va a interactuar al momento de ejecutar
-     * una consulta SQL.
+     * Nombre de la tabla sobre la que se ejecutará la consulta SQL.
+     *
+     * Permanece en `null` mientras no se haya definido una tabla.
      *
      * @var string|null
      */
     protected ?string $table = null;
 
-
     /**
-     * Almacén de una estructura SQL.
+     * Sentencia SQL construida para su posterior ejecución.
      *
      * @var string
      */
     protected string $query = "";
 
     /**
-     * Almacena información en el que deben agruparse las columnas
+     * Expresión SQL correspondiente a la cláusula `GROUP BY`.
+     *
+     * Permanece en `null` cuando la consulta no requiere agrupación.
      *
      * @var string|null
      */
     protected ?string $group_by = null;
 
+    /**
+     * Lista de columnas utilizadas en la construcción de una operación
+     * de inserción.
+     *
+     * @var string
+     */
     protected string $new_keys = "";
 
+    /**
+     * Valores asociados a los campos de una operación de escritura.
+     *
+     * @var array
+     */
     protected array $values = [];
 
     /**
-     * Parámetros de una consulta SQL
+     * Parámetros asociados a la consulta SQL.
+     *
+     * Almacena los valores que se utilizarán en la vinculación de parámetros
+     * durante la ejecución de la sentencia.
      *
      * @var array
      */
     protected array $param = [];
 
     /**
-     * Permite determinar si el usuario ha creado una consulta
+     * Indica si la consulta fue definida mediante una sentencia SQL
      * personalizada.
      *
-     * @var boolean
+     * @var bool
      */
     protected bool $custom = false;
 
     /**
-     * Opciones adicionales de la consulta SQL
+     * Fragmentos SQL correspondientes a las opciones adicionales
+     * de la consulta.
      *
      * @var string
      */
     protected string $options = "";
 
     /**
-     * Permite indicar el tipo de consulta que se quiere generar.
-     * En este caso, el último registro de una tabla en función de
-     * su columna.
+     * Expresión SQL utilizada para obtener el último registro según
+     * un criterio de selección determinado.
      *
      * @var string
      */
     protected string $queryLast = "";
 
     /**
-     * Es la columna con el valor máximo seleccionado.
+     * Nombre de la columna utilizada para determinar el valor máximo.
+     *
+     * @var string
      */
     protected string $column = "";
 
     /**
-     * Contiene parte de la información que ayudará a armar la sentencia SQL.
-     * En este caso, el parámetro que indica al motor de base de datos que 
-     * ordenen los registros de la tabla en función de la columna
+     * Expresión SQL correspondiente a la cláusula `ORDER BY`.
      *
      * @var string
      */
     protected string $order_by = "";
 
     /**
-     * Dirección de ordenamiendo de los registros de la tabla.
+     * Dirección de ordenamiento de los registros.
+     *
+     * Su valor inicial `ASC` establece el orden ascendente.
      *
      * @var string
      */
     protected string $orderDirection = "ASC";
 
-
     /**
-     * Ayuda a determinar si la consulta es personalizada o no
+     * Indica si la consulta se encuentra configurada como personalizada.
      *
-     * @var boolean
+     * @var bool
      */
     protected bool $customized = false;
 
     /**
-     * Almacena la operación actual de la consulta (SELECT, UPDATE, DELETE, etc.).
-     * 
-     * Se utiliza para determinar qué tipo de operación se realizará en la consulta SQL.
-     * 
-     * Por defecto, la operación es una cadena vacía, pero se establece explícitamente cuando se elige una operación 
-     * como `select()`, `update()`, `delete()`, entre otras.
+     * Identifica la operación SQL actualmente configurada.
      *
-     * @var string|null $operation
+     * Almacena el tipo de operación que se utilizará para construir
+     * la consulta, como `SELECT`, `INSERT`, `UPDATE` o `DELETE`.
+     *
+     * Permanece en `null` mientras no se haya establecido una operación.
+     *
+     * @var string|null
      */
     protected ?string $operation = null;
 
     /**
-     * Propiedad que define la operación por defecto que se utilizará en la consulta.
-     * 
-     * Si no se ha establecido una operación explícita mediante métodos como `select()`, `update()`, `delete()`, 
-     * esta propiedad se utiliza para asignar el valor predeterminado, que en este caso es "SELECT".
+     * Operación SQL predeterminada del constructor de consultas.
+     *
+     * Se utiliza como operación inicial cuando no se ha establecido
+     * explícitamente otra operación.
      *
      * @var string
      */

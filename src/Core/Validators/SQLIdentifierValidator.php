@@ -40,13 +40,13 @@ final class SQLIdentifierValidator implements SymbolTable {
     }
 
     /**
-     * Valida si la columna tiene bytes aceptados válidos
+     * Valida si la columna tiene bytes aceptados válidos y devuelve una instancia de {@see self}
      * 
      * @param string|null $method_name Nombre del método o función donde aparece el error
-     * @return void
+     * @return self
      * @throws InvalidSQLFormatException
      */
-    public function validate(?string $method_name = null): void {
+    public function validate(?string $method_name = null): self {
         if ($this->size === 0) {
             throw InvalidSQLFormatException::empty_identifier(method_name: $method_name);
         }
@@ -85,5 +85,16 @@ final class SQLIdentifierValidator implements SymbolTable {
 
             $this->offset++;
         }
+
+        return $this;
+    }
+
+    /**
+     * Devuelve el identificador o entrada previamente analizado
+     * 
+     * @return non-empty-string
+     */
+    public function get_identifier(): string {
+        return $this->identifier;
     }
 }

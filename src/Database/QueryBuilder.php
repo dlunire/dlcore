@@ -578,14 +578,12 @@ trait QueryBuilder {
      * @return void
      */
     protected function clean(): void {
-        // Reinicia los comandos SQL
-        $this->select = "";
         $this->update = "";
         $this->delete = "";
         $this->insert = "";
 
         // Restablece las propiedades de la consulta
-        $this->fields = "*";
+        $this->select = "*";
         $this->filter = "";
         $this->query = "";
         $this->custom = false;
@@ -600,6 +598,7 @@ trait QueryBuilder {
         $this->customized = false;
         $this->conditions = [];
         $this->operation = null;
+        $this->fields = [];
     }
 
     /**

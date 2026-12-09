@@ -34,6 +34,7 @@ use DLCore\Core\Interfaces\SymbolTable;
 use DLCore\Core\Validators\SQLIdentifierValidator;
 use Error;
 use Exception;
+use LogicException;
 use PDO;
 use PDOException;
 
@@ -85,40 +86,79 @@ class DB implements SymbolTable {
     private static ?self $instance = NULL;
 
     /**
-     * Establece los campos a seleccionar en una consulta SQL.
+     * Define los campos que conformarán la selección de una consulta SQL.
      *
-     * Configura los campos que se incluirán en la cláusula `SELECT` de una consulta SQL.
-     * Si no se proporcionan campos específicos, se mantiene el valor por defecto "*".
-     * 
-     * También se encarga de limpiar los espacios en blanco y eliminar duplicados.
+     * Recibe uno o varios identificadores de columna y los valida mediante {@see SQLIdentifierValidator}.
+     * No se permiten identificadores duplicados ni volver a definir una selección previamente establecida.
      *
-     * @param string ...$fields Lista de nombres de columnas a seleccionar en la consulta SQL.
-     * @return self Instancia actual del objeto para permitir encadenamiento de métodos.
+     * Los identificadores validados se almacenan conservando el orden de los argumentos recibidos. A partir
+     * de ellos se construye la expresión SQL que se utilizará en la cláusula `SELECT`.
+     *
+     * La operación utiliza una estructura temporal para procesar y validar todos los identificadores antes
+     * de modificar el estado interno del objeto. Por tanto, si se produce una excepción durante la
+     * validación, el estado de la selección permanece intacto.
+     *
+     * @param string ...$fields Identificadores de las columnas que se desean seleccionar.
+     * @return self Instancia actual para permitir el encadenamiento de métodos.
+     *
+     * @throws LogicException Si la selección ya fue definida, no se especifican campos o se proporciona un identificador duplicado.
+     * @throws InvalidSQLFormatException Si alguno de los identificadores no cumple el formato SQL permitido.
      */
     public function select(string ...$fields): self {
 
-        if (empty($fields)) {
-            return $this;
+        if (($this->fields['validate'] ?? null) !== null) {
+            throw new LogicException(
+                message: "DB::select(...): Los campos ya han sido definidos.",
+                code: 500
+            );
         }
 
-        if ($this->fields == "*") {
-            $this->fields = implode(", ", $fields);
+        if (($fields[0] ?? null) === null) {
+            throw new LogicException(
+                message: "DB::select(...): Debe especificar al menos un campo.",
+                code: 500
+            );
         }
 
-        if (!$this->empty($this->fields) && $this->fields != "*") {
-            $this->fields .= ", " . implode(", ", $fields);
+        /**
+         * Campos personalizados.
+         * 
+         * @var array{
+         *      validate: array<string, non-empty-string>,
+         *      select: array<int, non-empty-string>
+         * } $customized_fields
+         */
+        $customized_fields = [];
+
+        foreach ($fields as $key => $field) {
+            /** @var int $argument_number */
+            $argument_number = $key + 1;
+
+            /** @var non-empty-string $analized_field */
+            $analized_field = SQLIdentifierValidator::new(identifier: $field)
+                ->validate(
+                    method_name: "DB::select(...arg<{$argument_number}>)"
+                )->get_identifier();
+
+            if (($customized_fields['validate'][$analized_field] ?? null) !== null) {
+                throw new LogicException(
+                    message: "DB::select(...arg<{$argument_number}>): El campo «{$analized_field}» ya ha sido incluido en la selección.",
+                    code: 500
+                );
+            }
+
+            $customized_fields['validate'][$analized_field] = $analized_field;
+            $customized_fields['select'][] = $analized_field;
         }
 
-        $this->fields = trim($this->fields);
-        $this->fields = preg_replace("/\s+/", ' ', $this->fields);
+        $select = \join(
+            separator: ", ",
+            array: $customized_fields['select']
+        );
 
-        if ($this->empty($this->fields)) {
-            $this->fields = "*";
-        }
-
-        if ($this->fields != "*") {
-            $this->fields = $this->get_unique_field($this->fields);
-        }
+        # Observación: esto se hace para impedir la ejecución doble de `DB::select(...)`
+        $this->fields = $customized_fields;
+        $this->select = $select;
 
         return $this;
     }
@@ -164,37 +204,6 @@ class DB implements SymbolTable {
 
         return $data;
     }
-
-
-    /**
-     * Genera una lista única de nombres de columnas a partir de una cadena de entrada.
-     *
-     * Esta función toma una cadena de nombres de columnas separadas por comas,
-     * elimina espacios en blanco innecesarios y devuelve una lista única de nombres de columnas.
-     *
-     * @param string $fields Lista de nombres de columnas separados por comas.
-     * @return string Lista única de nombres de columnas, separados por comas.
-     */
-    private function get_unique_field(string $fields): string {
-
-        /** @var array<string,string> $columns Array asociativo para almacenar nombres únicos de columnas. */
-        $columns = [];
-
-        /** @var string[] $parts Lista de nombres de columnas después de dividir la cadena de entrada. */
-        $parts = explode(",", $fields);
-
-        foreach ($parts as $part) {
-            if (!\is_string($part)) continue;
-
-            $part = trim($part);
-            if (empty($part)) continue;
-
-            $columns[$part] = $part;
-        }
-
-        return implode(", ", $columns);
-    }
-
 
     /**
      * Actualiza los registros de una tabla
@@ -471,12 +480,12 @@ class DB implements SymbolTable {
             throw new Error("Debe seleccionar una tabla");
         }
 
-        if ($this->empty($this->fields)) {
-            $this->fields = "*";
+        if ($this->empty($this->select)) {
+            $this->select = "*";
         }
 
         if ($this->is_select()) {
-            $query = "{$operation} {$this->fields} FROM {$this->table} {$this->options}";
+            $query = "{$operation} {$this->select} FROM {$this->table} {$this->options}";
         }
 
         if ($this->is_update()) {
@@ -489,7 +498,7 @@ class DB implements SymbolTable {
         }
 
         if (!($this->empty($this->queryLast)) && !($this->empty($this->column))) {
-            $query = "SELECT {$this->fields} FROM {$this->table} WHERE {$this->column} = (SELECT MAX({$this->column}) FROM {$this->table}) LIMIT 1";
+            $query = "SELECT {$this->select} FROM {$this->table} WHERE {$this->column} = (SELECT MAX({$this->column}) FROM {$this->table}) LIMIT 1";
         }
 
         if ($this->empty($query)) {
@@ -519,7 +528,7 @@ class DB implements SymbolTable {
         return empty($value);
     }
 
-    /**
+    /**  
      * Inserta registros en una tabla SQL.
      *
      * Este método permite insertar datos en una tabla de la base de datos. 
@@ -615,13 +624,13 @@ class DB implements SymbolTable {
             }
         }
 
-        $this->fields = join(", ", $keys);
+        $this->select = join(", ", $keys);
         $this->values = $values;
         $this->new_keys = join(", ", $new_keys);
 
         $query = in_array($drive, self::DRIVERS)
-            ? "{$operation} INTO `{$this->table}` ({$this->fields}) VALUES ({$this->new_keys})"
-            : "{$operation} INTO {$this->table} ({$this->fields}) VALUES ({$this->new_keys})";
+            ? "{$operation} INTO `{$this->table}` ({$this->select}) VALUES ({$this->new_keys})"
+            : "{$operation} INTO {$this->table} ({$this->select}) VALUES ({$this->new_keys})";
 
         if (!$test) {
             $stmt = $this->pdo->prepare($query);
@@ -693,26 +702,29 @@ class DB implements SymbolTable {
     private function set_options(): void {
         $options = [];
 
-        if (!($this->empty($this->filter))) {
-            array_push($options, " " . $this->filter);
+        if (\trim($this->filter) !== '') {
+            $options[] = " {$this->filter}";
         }
 
-        if (!is_null($this->group_by)) {
-            array_push($options, "" . $this->group_by);
+        if ($this->group_by !== null) {
+            $options[] = $this->group_by;
         }
 
-        if (!($this->empty($this->order_by))) {
-            array_push($options, $this->order_by);
+        if (\trim($this->order_by) !== '') {
+            $options[] = $this->order_by;
         }
 
         /** @var string $limit */
         $limit = $this->get_limit();
 
         if ($limit) {
-            array_push($options, $limit);
+            $options[] = $limit;
         }
 
-        $this->options = join("", $options);
+        $this->options = \join(
+            separator: "",
+            array: $options
+        );
     }
 
     /**
