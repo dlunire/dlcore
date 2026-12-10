@@ -69,10 +69,11 @@ DLRoute::get('/testing', function(): void {
 }, [], 'text/plain');
 
 DLRoute::get('/db', function() {
-    AbstractModel::where(predicate: Predicate::equal(
+    return AbstractModel::where(predicate: Predicate::equal(
         field: 'id',
         value: '3'
-    ));
-
-    echo PHP_EOL;
+    ))->paginate(
+        page: 1,
+        rows: 20
+    );
 });

@@ -27,6 +27,7 @@ namespace DLCore\Database;
 
 use DLCore\Config\Credentials;
 use DLCore\Config\DLConfig;
+use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\AggregateExtreme;
 use DLCore\Core\Errors\InvalidSQLFormatException;
@@ -172,11 +173,11 @@ class DB implements SymbolTable {
      * @param int $page Número de página para la paginación de los resultados.
      * @param int $rows Número de filas por página.
      * 
-     * @return array Listado paginado de las tablas de la base de datos.
+     * @return Paginate Listado paginado de las tablas de la base de datos.
      *
      * @throws PDOException Si ocurre un error en la consulta.
      */
-    public static function show_tables(int $page = 1, int $rows = 200): array {
+    public static function show_tables(int $page = 1, int $rows = 200): Paginate {
         /** @var DB $db Instancia de la base de datos. */
         $db = self::get_instance();
 
@@ -195,14 +196,13 @@ class DB implements SymbolTable {
             "sqlite" => "SELECT * FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
         };
 
-        /** @var array $data Resultado de la consulta con paginación aplicada. */
-        $data = $db->query($query)
-            // ->get();
+        /** @var Paginate $paginate Resultado de la consulta con paginación aplicada. */
+        $paginate = $db->query($query)
             ->paginate($page, $rows);
 
         $db->set_show_tables(show: false);
 
-        return $data;
+        return $paginate;
     }
 
     /**
