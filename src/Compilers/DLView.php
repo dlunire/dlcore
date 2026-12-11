@@ -44,9 +44,19 @@ class DLView {
     /**
      * Lista de variables súperglobales de PHP para evitar sean sobrescritas
      * 
-     * @var non-empty-array
+     * @var array{
+     *      GLOBAL: string,
+     *      _SERVER: string,
+     *      _GET: string,
+     *      _POST: string,
+     *      _FILES: string,
+     *      _COOKIE: string,
+     *      _SESSION: string,
+     *      _REQUEST: string,
+     *      _ENV: string
+     * }
      */
-    private const GLOBAL_VARNAME = [
+    private const array GLOBAL_VARNAME = [
         'GLOBALS' => "Error: El identificador GLOBALS está reservado por PHP para el acceso al estado global de la aplicación y no puede ser redefinido en una vista",
         '_SERVER' => "Error: El identificador _SERVER es una superglobal de PHP que expone información del entorno de ejecución y no puede ser sobrescrita desde el motor de plantillas",
         '_GET' => "Error: El identificador _GET está reservado para el acceso a parámetros HTTP y no puede ser redefinido en el contexto de una vista.",
@@ -61,17 +71,25 @@ class DLView {
     /**
      * Variables de control de entorno
      * 
-     * @var non-empty-array
+     * @var array{
+     *      argc: string,
+     *      argv: string
+     * }
      */
-    private const ENVIRONMENT_CONTROL = [
+    private const array ENVIRONMENT_CONTROL = [
         'argc' => "Error: El identificador argc es una variable de control del entorno de ejecución (CLI) y no puede ser utilizada como variable de vista.",
         'argv' => "Error: El identificador argv es una variable interna del entorno de ejecución utilizada para argumentos de línea de comandos y no puede ser redefinida en una plantilla.",
     ];
 
     /**
      * Convenciones internas que no deben tocarser
+     * 
+     * @var array{
+     *      http_response_header: string,
+     *      php_errormsg: string
+     * }
      */
-    private const INTERNAL_CONVENTIONS = [
+    private const array INTERNAL_CONVENTIONS = [
         'http_response_header' => "Error: El identificador http_response_header es una convención interna de PHP para el manejo de cabeceras HTTP y no debe ser sobrescrita desde una vista.",
         'php_errormsg' => "Error: El identificador php_errormsg es una variable interna utilizada por PHP para el manejo de errores y no puede ser redefinida por el motor de plantillas.",
     ];
@@ -104,7 +122,7 @@ class DLView {
      * @throws Exception
      */
     private static function validate_varname(string $varname): void {
-        $varname = trim($varname);
+        $varname = \trim($varname);
 
         /** @var non-empty-string|null $message */
         $message = self::get_varname_message($varname);
@@ -128,7 +146,7 @@ class DLView {
             ?? null;
     }
 
-    public static function getInstance(): self {
+    public static function from(): self {
         if (!self::$instance) {
             self::$instance = new self;
         }
@@ -153,9 +171,9 @@ class DLView {
          */
         $filename = Path::resolve("/resources/{$view}.template.html");
 
-        if (!file_exists($filename)) {
+        if (!\file_exists($filename)) {
             echo self::set_message("no existe", $filename);
-            http_response_code(404);
+            \http_response_code(404);
             exit(1);
         }
 
@@ -164,7 +182,7 @@ class DLView {
          * 
          * @var string|false
          */
-        $string_template = file_get_contents($filename);
+        $string_template = \file_get_contents($filename);
 
         if ($string_template === FALSE) {
             $string_template = "";
@@ -178,8 +196,8 @@ class DLView {
          * @var string
          */
         $code = DLTemplate::build($string_template);
-        $code = preg_replace('/\s+/', ' ', $code);
-        $code = preg_replace('/(?<=\>)\s+(?=\<)/', '', $code);
+        $code = \preg_replace('/\s+/', ' ', $code);
+        $code = \preg_replace('/(?<=\>)\s+(?=\<)/', '', $code);
 
         return $code;
     }
@@ -203,7 +221,7 @@ class DLView {
                 throw new Exception("El identificador de la variable debe ser una cadena válida.");
             }
 
-            if (trim($varname) === '') {
+            if (\trim($varname) === '') {
                 throw new Exception("El identificador de la variable no puede estar vacío.");
             }
 
@@ -229,17 +247,17 @@ class DLView {
         $string_template = self::trim_quote($string_template);
 
         if (!\file_exists($filename)) {
-            file_put_contents($filename, $string_template);
+            \file_put_contents($filename, $string_template);
         }
 
         /** @var non-empty-string $hash_file */
-        $hash_file = hash_file('sha1', $filename);
+        $hash_file = \hash_file('sha1', $filename);
 
         /** @var non-empty-string $hash_view */
-        $hash_view = hash('sha1', $string_template);
+        $hash_view = \hash('sha1', $string_template);
 
         if ($hash_file !== $hash_view) {
-            file_put_contents($filename, $string_template);
+            \file_put_contents($filename, $string_template);
         }
 
         if (\file_exists($filename)) {
@@ -268,7 +286,7 @@ class DLView {
      * @return string
      */
     public static function trim_quote(string $string): string {
-        $string = trim($string, "\"\'\`");
+        $string = \trim($string, "\"\'\`");
         return $string;
     }
 

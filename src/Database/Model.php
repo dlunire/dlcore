@@ -28,10 +28,10 @@ namespace DLCore\Database;
 use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLRoute\Requests\DLRequest;
 use DLCore\Config\Credentials;
-use DLCore\Config\DLConfig;
+use DLCore\Config\DatabaseManager;
 use DLCore\Config\DLValues;
 use DLCore\Config\Environment;
-use DLCore\Core\Data\DTO\ValueRange;
+use DLCore\Core\Data\DTO\Range;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\LogicalOperator;
@@ -59,7 +59,7 @@ use Error;
 abstract class Model {
 
     use DLValues;
-    use DLConfig;
+    use DatabaseManager;
 
     /**
      * Nombre de la tabla definida por el programador.
@@ -809,12 +809,12 @@ abstract class Model {
      * - Retorna la instancia de `DB`, permitiendo continuar la construcción de la consulta.
      *
      * @param string $field Requerido. Nombre del campo sobre el cual se aplicará la condición.
-     * @param ValueRange $range Requerido. Objeto que representa el rango de valores.
+     * @param Range $range Requerido. Objeto que representa el rango de valores.
      * @param LogicalOperator $logical Operador lógico opcional (`AND` por defecto). Permite combinar con otras condiciones existentes.
      * 
      * @return DB Retorna la instancia de `DB`, permitiendo encadenamiento de métodos.
      */
-    public static function between(string $field, ValueRange $range, LogicalOperator $logical = LogicalOperator::AND): DB {
+    public static function between(string $field, Range $range, LogicalOperator $logical = LogicalOperator::AND): DB {
         static::init();
 
         /** @var string $table */

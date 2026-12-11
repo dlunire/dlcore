@@ -22,9 +22,10 @@
  * License along with this program. If not, see
  * <https://www.gnu.org/licenses/>.
  */
+
 declare(strict_types=1);
 
-namespace DLCore\Core\Data\DTO;
+namespace DLCore\Core\Data\SQL;
 
 /**
  * Representa un rango de valores utilizado en consultas SQL con BETWEEN.
@@ -32,11 +33,11 @@ namespace DLCore\Core\Data\DTO;
  * Esta clase es una inyección de dependencia para el método `between`
  * del constructor de consultas en DLCore.
  *
- * @author David E Luna M.
+ * @author David E. Luna M. <info@dlunire.dev>
  * @since 25 de febrero de 2025
  * @link https://github.com/dlunire/dlcore/blob/main/src/Core/Data/Values/ValueRange.php
  */
-final class ValueRange {
+final class Range {
 
     /**
      * Rango de valores para cláusula BETWEEN en consultas SQL.
@@ -44,11 +45,23 @@ final class ValueRange {
      * @param string $from Valor inicial (inclusive)
      * @param string $to   Valor final (inclusive)
      */
-    public function __construct(
+    private function __construct(
         public readonly string $from,
         public readonly string $to,
     ) {
-        $this->from = trim($from);
-        $this->to = trim($to);
+    }
+
+    /**
+     * Devuelve una instancia de {@see self} para la cláusula `BETWEEN` en consultas SQL
+     * 
+     * @param string $from Valor inicial (inclusive).
+     * @param string $to Valor final (inclusive).
+     * @return static
+     */
+    public static function new(string $from, string $to): static {
+        return new static(
+            from: $from,
+            to: $to
+        );
     }
 }

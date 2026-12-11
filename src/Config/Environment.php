@@ -37,7 +37,7 @@ use TypeError;
  * @license AGPL-3.0 license
  */
 final class Environment {
-    use DLConfig;
+    use DatabaseManager;
 
     /**
      * Instancia de clase
@@ -72,7 +72,7 @@ final class Environment {
 
         $this->environment = (array) $environment;
 
-        $this->credentials = Credentials::get_instance(
+        $this->credentials = Credentials::new(
             $environment
         );
     }

@@ -30,14 +30,14 @@ use DLRoute\Requests\DLRoute;
 use DLRoute\Routes\RouteDebugger;
 use DLRoute\Server\DLServer;
 use DLCore\Config\Credentials;
-use DLCore\Config\DLConfig;
+use DLCore\Config\DatabaseManager;
 use DLCore\Config\Logs;
 use DLCore\Interfaces\AuthInterface;
 use Error;
 
 class DLAuth implements AuthInterface {
 
-    use DLConfig;
+    use DatabaseManager;
 
     /**
      * Instancia de clase
@@ -68,7 +68,7 @@ class DLAuth implements AuthInterface {
      *
      * @return self
      */
-    public static function get_instance(): self {
+    public static function new(): self {
         if (!(self::$instance instanceof self)) {
             self::$instance = new self;
         }

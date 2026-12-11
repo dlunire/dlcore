@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace DLCore\Database;
 
+use DLCore\Core\Data\SQL\Range;
 use DLCore\Core\Data\SQL\Predicate;
+use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Interfaces\SymbolTable;
 
 abstract class AbstractModel implements SymbolTable {
@@ -22,8 +24,16 @@ abstract class AbstractModel implements SymbolTable {
             predicate: $predicate
         );
 
-        print_r($db->get_query());
         return $db;
+    }
+
+    public static function between(string $field, Range $range, LogicalOperator $logical = LogicalOperator::AND): DB {
+        return ModelQuery::new(db: DB::new()->from('dl_products'))
+            ->between(
+                field: $field,
+                range: $range,
+                logical: $logical
+            );
     }
 
     private static function get_table(): ?string {
@@ -59,7 +69,7 @@ abstract class AbstractModel implements SymbolTable {
             }
 
             if ($byte === 0x5c) {
-                print_r("{$symbol} → {$byte}" . PHP_EOL);
+                // print_r("{$symbol} → {$byte}" . PHP_EOL);
                 $start_offset = $offset;
                 break;
             };
@@ -67,9 +77,9 @@ abstract class AbstractModel implements SymbolTable {
 
         $buffer[$start_offset] = true;
 
-        echo "SYMBOL: {$classname[$start_offset]}\n";
-        print_r($buffer);
-        echo PHP_EOL;
+        // echo "SYMBOL: {$classname[$start_offset]}\n";
+        // print_r($buffer);
+        // echo PHP_EOL;
         return "";
     }
 }

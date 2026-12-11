@@ -25,6 +25,8 @@
 
 namespace DLCore\Database;
 
+use DLCore\Config\DatabaseManager;
+
 /**
  * Proporciona las propiedades compartidas para la construcción y ejecución
  * de consultas SQL en la capa de acceso a datos.
@@ -40,7 +42,7 @@ namespace DLCore\Database;
  * @license AGPL-3.0-or-later
  */
 trait DBProperties {
-
+    
     /**
      * Identificador de la operación SQL de inserción.
      *
@@ -103,15 +105,6 @@ trait DBProperties {
      * @var bool
      */
     protected bool $show_tables = false;
-
-    /**
-     * Conexión activa con la base de datos.
-     *
-     * Almacena la instancia de PDO utilizada para ejecutar las consultas SQL.
-     *
-     * @var \PDO
-     */
-    protected \PDO $pdo;
 
     /**
      * Expresión SQL correspondiente a las condiciones de filtrado.

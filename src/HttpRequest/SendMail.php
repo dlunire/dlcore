@@ -31,7 +31,7 @@ use PHPMailer\PHPMailer\PHPMailer;
 use PHPMailer\PHPMailer\Exception;
 use DLCore\Compilers\DLMarkdown;
 use DLCore\Config\Credentials;
-use DLCore\Config\DLConfig;
+use DLCore\Config\DatabaseManager;
 
 /**
  * Permite enviar correos electrónicos utilizando la biblioteca 
@@ -45,14 +45,7 @@ use DLCore\Config\DLConfig;
 final class SendMail {
 
     use DLValues;
-    use DLConfig;
-
-    /**
-     * Configuración de conexión del proyecto
-     *
-     * @var DLConfig
-     */
-    private DLConfig $config;
+    use DatabaseManager;
 
     /**
      * Nivel de depuración del servidor
@@ -118,7 +111,7 @@ final class SendMail {
          */
         $credentials = $this->get_credentials();
 
-        if ($email === null || !($this->is_email($email))) {
+        if (!$this->is_email($email)) {
             $this->error_type("Formato de correo inválido hacia el destinatario");
         }
 
@@ -126,16 +119,16 @@ final class SendMail {
          * Dirección de correo electrónico a la que se deben enviar las respuestas
          * al mensaje.
          * 
-         * @var string $replyto
+         * @var string $reply_to
          */
-        $replyto = $credentials->get_mail_contact();
+        $reply_to = $credentials->get_mail_contact();
 
         /**
          * Nombre y apellido del remitente.
          * 
          * @var string $name
          */
-        $full_name = $this->sanitizeString(
+        $fullname = $this->sanitize_string(
             ($name ?? '') . " " . ($lastname ?? '')
         );
 
@@ -152,10 +145,10 @@ final class SendMail {
          * @var string $body
          */
         $body = trim($body);
-        $body = $this->decodeString($body);
+        $body = $this->decode_string($body);
 
         if ($this->markdown) {
-            $body = DLMarkdown::stringMarkdown($body);
+            $body = DLMarkdown::string_markdown($body);
         }
 
         /**
@@ -164,7 +157,7 @@ final class SendMail {
          * 
          * @var string $altbody
          */
-        $altbody = $this->sanitizeString($this->get_input('altbody') ?? '');
+        $altbody = $this->sanitize_string($this->get_input('altbody') ?? '');
 
         /**
          * Correo remitente.
@@ -197,11 +190,11 @@ final class SendMail {
         /**
          * Nombre del remitente.
          * 
-         * @var string $companyName
+         * @var string $company_name
          */
-        $companyName = $credentials->get_mail_company_name();
+        $company_name = $credentials->get_mail_company_name();
 
-        # Uso de la biblioteca `PHPMailer`
+        /** @var PHPMailer $mailer */
         $mailer = new PHPMailer(true);
 
         try {
@@ -217,47 +210,42 @@ final class SendMail {
             $mailer->Port = $port;
 
             # De:
-            $mailer->setFrom($username, $companyName);
+            $mailer->setFrom($username, $company_name);
 
             # Destinatario:
-            $mailer->addAddress($email, $full_name);
-            $mailer->addReplyTo($replyto, $companyName);
+            $mailer->addAddress($email, $fullname);
+            $mailer->addReplyTo($reply_to, $company_name);
 
-            if (is_string($cc)) {
-                $cc = trim($cc);
+            if (\is_string($cc)) {
+                $cc = \trim($cc);
 
                 if (!($this->is_email($cc))) {
                     $this->error_type("Formato de correo inválido en \$cc");
                 }
 
-                $mailer->addCC($cc, $full_name);
+                $mailer->addCC($cc, $fullname);
             }
 
-            if (is_string($bcc)) {
-                $bcc = trim($bcc);
+            if (\is_string($bcc)) {
+                $bcc = \trim($bcc);
 
                 if (!($this->is_email($bcc))) {
                     $this->error_type("Formato de correo inválido en \$bcc");
                 }
 
-                $mailer->addBCC($bcc, $full_name);
+                $mailer->addBCC($bcc, $fullname);
             }
-
-            # Datos adjuntos | Inhabilitado en esta versión
-            // foreach($files as $key => $file) {
-            //     $mailer->addAttachment($file->name);
-            // }
 
             # Contenido de correo electrónico:
             $mailer->isHTML(true);
-            $mailer->Subject = trim($subject);
-            $mailer->Body = trim($body);
-            $mailer->AltBody = trim($altbody);
+            $mailer->Subject = \trim($subject);
+            $mailer->Body = \trim($body);
+            $mailer->AltBody = \trim($altbody);
 
             $mailer->send();
 
             return [
-                "send" => true,
+                "status" => true,
                 "message" => 'Envío exitoso de correo electrónico'
             ];
         } catch (Exception $error) {
@@ -273,8 +261,12 @@ final class SendMail {
      * @param string $text
      * @return string
      */
-    public function sanitizeString(string $text): string {
-        $text = filter_var($text, FILTER_SANITIZE_ENCODED | FILTER_SANITIZE_SPECIAL_CHARS);
+    public function sanitize_string(string $text): string {
+        $text = \filter_var(
+            value: $text,
+            filter: FILTER_SANITIZE_ENCODED | FILTER_SANITIZE_SPECIAL_CHARS
+        );
+
         return (string) $text;
     }
 
@@ -303,7 +295,7 @@ final class SendMail {
      * Ejemplo de uso:
      * 
      * ```
-     * $mail->setDebug(2);
+     * $mail->set_debug(2);
      * ```
      * 
      * Debe colocar la línea anterior antes de colocar la siguiente línea:
@@ -315,23 +307,21 @@ final class SendMail {
      * @param integer $level Valor del argumento por defecto es `0` (cero) para `setDebug`.
      * @return void
      */
-    public function setDebug(int $level = 0): void {
+    public function set_debug(int $level = 0): void {
         $this->level = $level;
     }
 
     /**
      * Solicita que se parsee contenido en formato `Markdown`.
      * 
-     * Si se pasa como argumento el valor `false` desactivará el
-     * parseo de contenidos `Markdown`.
+     * Si se pasa como argumento el valor `false` desactivará el parseo de contenidos `Markdown`.
      * 
-     * Ten en cuenta que si el modo `Ḿarkdown` se encuentra activado
-     * cualquier contenido HTML será eliminado.
+     * Ten en cuenta que si el modo `Ḿarkdown` se encuentra activado cualquier contenido HTML será eliminado.
      *
      * @param boolean $markdown
      * @return void
      */
-    public function setMarkdown(bool $markdown = true): void {
+    public function set_markdown(bool $markdown = true): void {
         $this->markdown = $markdown;
     }
 
@@ -341,8 +331,12 @@ final class SendMail {
      * @param string $text
      * @return string
      */
-    private function decodeString(string $text): string {
-        $encoded_text = mb_convert_encoding($text, "ISO-8859-1");
+    private function decode_string(string $text): string {
+        $encoded_text = \mb_convert_encoding(
+            string: $text,
+            to_encoding: "ISO-8859-1"
+        );
+
         return $encoded_text;
     }
 }

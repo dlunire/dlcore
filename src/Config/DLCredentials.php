@@ -111,7 +111,7 @@ trait DLCredentials {
                 $value = $this->parse_string($value);
             }
 
-            if (is_numeric($value) && $this->is_null_value($type)) {
+            if (\is_numeric($value) && $this->is_null_value($type)) {
                 $value = $this->parse_numeric($value);
             }
 
@@ -159,7 +159,7 @@ trait DLCredentials {
             $this->parse_file();
         }
 
-        return Credentials::get_instance(
+        return Credentials::new(
             $this->get_environments_as_object()
         );
     }
@@ -198,9 +198,9 @@ trait DLCredentials {
      * Convierte a un número real o entero a una cadena marcada como `numeric`
      *
      * @param string $input Entrada a ser analizadas
-     * @return void
+     * @return float|int
      */
-    private function parse_numeric(string $input): float | int {
+    private function parse_numeric(string $input): float|int {
         /**
          * Patrón de búsqueda de números de punto flotante. De no ser
          * un número de punto flotante, se considerará un entero, ya que
@@ -215,7 +215,7 @@ trait DLCredentials {
          * 
          * @var boolean
          */
-        $is_float = preg_match($pattern, $input);
+        $is_float = \preg_match(pattern: $pattern, subject: $input);
 
         if ($is_float) {
             return (float) $input;
@@ -233,8 +233,8 @@ trait DLCredentials {
      * @return string
      */
     private function parse_string(string $input): string {
-        $input = trim($input, "\"\'\`");
-        $input = trim($input);
+        $input = \trim(string: $input, characters: "\"\'\`");
+        $input = \trim(string: $input);
 
         return $input;
     }

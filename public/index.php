@@ -37,7 +37,7 @@ use DLCore\Boot\Project;
 $session_expire = time() + 3600 * 24 * 30 * 12;
 
 /** @var non-empty-string $session_name */
-$session_name = "PHPSSID_" . hash('SHA256', $_SERVER['DOCUMENT_ROOT']);
+$session_name = hash('sha256', 'DLUnire') . hash('SHA256', $_SERVER['DOCUMENT_ROOT']);
 
 session_name($session_name);
 session_set_cookie_params($session_expire);

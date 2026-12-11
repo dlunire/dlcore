@@ -259,7 +259,7 @@ class DLTemplate {
      * @return string
      */
     public static function build(string $string_template): string {
-        $string_template = self::parseComments($string_template);
+        $string_template = self::parse_comments($string_template);
 
         $string_template = self::keys($string_template);
         $string_template = self::keys_html($string_template);
@@ -280,17 +280,6 @@ class DLTemplate {
         $string_template = self::parse_var($string_template);
     
         return $string_template;
-    }
-
-    /**
-     * Alias de get_instance
-     * 
-     * @deprecated Este método se eliminará en la versión v2.0.0
-     *
-     * @return self
-     */
-    public static function getInstance(): self {
-        return self::get_instance();
     }
 
     /**
@@ -320,8 +309,9 @@ class DLTemplate {
 
         $replace = '<?php DLCore\Compilers\DLView::load($1, $varnames); ?>';
 
-        preg_match_all($search, $string_template, $matches);
-        $string_template = preg_replace($search, "", $string_template);
+        \preg_match_all($search, $string_template, $matches);
+        
+        $string_template = \preg_replace($search, "", $string_template);
         $string_template = self::parse_sections($string_template);
 
         /**
@@ -332,12 +322,12 @@ class DLTemplate {
         $includes = [];
 
         foreach ($matches[0] as $key => $value) {
-            $string = preg_replace($search, $replace, $value);
-            array_push($includes, $string);
+            $string = \preg_replace($search, $replace, $value);
+            \array_push($includes, $string);
         }
 
 
-        $string_template .= "\n\n" . implode("\n", $includes);
+        $string_template .= "\n\n" . \implode(separator: "\n", array: $includes);
         return $string_template;
     }
 
@@ -352,8 +342,8 @@ class DLTemplate {
     private static function parse_sections(string $string_template): string {
         $pattern = '/@section\((.*?)\)\s*([\s\S]*?)\s*@endsection/';
 
-        preg_match_all($pattern, $string_template, $matches);
-        $string_template = preg_replace($pattern, "", $string_template);
+        \preg_match_all($pattern, $string_template, $matches);
+        $string_template = \preg_replace($pattern, "", $string_template);
 
         /**
          * Bloque de secciones
@@ -362,38 +352,39 @@ class DLTemplate {
          */
         $blocks = $matches[0];
 
-        $newBlocks = [];
+        $new_blocks = [];
 
-        foreach ($blocks as $key => $block) {
-            $block = trim($block);
-            if (empty($block)) continue;
+        foreach ($blocks as $block) {
+            $block = \trim($block);
+            if ($block === '') continue;
 
             $pattern = '/@section\((.*?)\)/';
             $replace = "<?php ob_start(); ?>";
 
-            preg_match($pattern, $block, $matches);
+            \preg_match($pattern, $block, $matches);
+            
             $s1 = $matches[1] ?? '';
-            $s1 = str_replace("'", "", $s1);
-            $s1 = trim($s1);
+            $s1 = \str_replace("'", "", $s1);
+            $s1 = \trim($s1);
 
-            if (empty($s1)) continue;
+            if ($s1 === '') continue;
 
-            $block = preg_replace($pattern, $replace, $block);
+            $block = \preg_replace($pattern, $replace, $block);
 
             $pattern = '/@endsection/';
             $replace = "<?php \$$s1 = ob_get_clean(); ?>\n<?php \$data['$s1'] = $$s1; ?>\n";
 
-            $block = preg_replace($pattern, $replace, $block);
+            $block = \preg_replace($pattern, $replace, $block);
 
-            array_push($newBlocks, $block);
+            \array_push($new_blocks, $block);
         }
 
-        $string = implode("", $newBlocks);
+        $string = \implode(separator: "", array: $new_blocks);
 
-        $string = trim($string);
-        $string_template = trim($string_template);
+        $string = \trim($string);
+        $string_template = \trim($string_template);
 
-        return $string . $string_template;
+        return "{$string}{$string_template}";
     }
 
     /**
@@ -406,7 +397,7 @@ class DLTemplate {
         $pattern = "/@includes\((.*?)\)/";
         $replace = "<?php DLCore\Compilers\DLView::load($1, \$varnames); ?>";
 
-        $string_template = preg_replace($pattern, $replace, $string_template);
+        $string_template = \preg_replace($pattern, $replace, $string_template);
         return $string_template;
     }
 
@@ -419,26 +410,25 @@ class DLTemplate {
     public static function parse_print(string $string_template): string {
         $pattern = "/@print\((.*?)\)/";
 
-        $string_template = preg_replace_callback($pattern, function ($matches) use ($string_template) {
+        $string_template = \preg_replace_callback($pattern, function ($matches) use ($string_template) {
             $m1 = $matches[1] ?? '';
 
-            $m1 = trim($m1, '\'');
-            $m1 = trim($m1);
+            $m1 = \trim($m1, '\'');
+            $m1 = \trim($m1);
 
             $section = $m1;
-            $m1 = preg_replace("/\s/", "_", $m1);
+            $m1 = \preg_replace("/\s/", "_", $m1);
 
-            return empty(trim($m1))
+            return \trim($m1) === ''
                 ? ''
                 : "<?php if (!isset($$m1)) {echo \"<h3 style=\\\"color: white; background-color: #d00000; padding: 20px; border-radius: 5px; font-weight: normal\\\">No existe las sección <strong style=\\\"padding: 10px; border-radius: 5px; background-color: #000000a0\\\">$section</strong></h3>\"; http_response_code(500); exit(1);} print_r($$m1); ?>";
         }, $string_template);
 
-        return trim($string_template);
+        return \trim($string_template);
     }
 
     /**
-     * Elimina todos los comentarios. La estructura de
-     * comentarios es la siguiente:
+     * Elimina todos los comentarios. La estructura de comentarios es la siguiente:
      * 
      * ```
      * {{-- ... --}}
@@ -447,14 +437,14 @@ class DLTemplate {
      * @param string $string_template
      * @return string
      */
-    public static function parseComments(string $string_template): string {
+    public static function parse_comments(string $string_template): string {
         $pattern = "/\{\{\-\-([\s\S]*?)\-\-\}\}/";
-        $string_template = preg_replace($pattern, "", $string_template);
+        $string_template = \preg_replace($pattern, "", $string_template);
 
         $pattern = "/<\!\-\-([\s\S]*?)\-\->/";
-        $string_template = preg_replace($pattern, "", $string_template);
+        $string_template = \preg_replace($pattern, "", $string_template);
 
-        return trim($string_template);
+        return \trim($string_template);
     }
 
     /**
@@ -474,11 +464,11 @@ class DLTemplate {
          */
         $pattern = "/@csrf/";
 
-        $auth = DLAuth::get_instance();
+        $auth = DLAuth::new();
         $token = $auth->get_token();
 
         $replace = "<input type=\"hidden\" name=\"csrf-token\" id=\"csrf-token\" value=\"{$token}\" />";
-        $string_template = preg_replace($pattern, $replace, $string_template) ?? $string_template;
+        $string_template = \preg_replace($pattern, $replace, $string_template) ?? $string_template;
 
         return $string_template;
     }
@@ -495,7 +485,7 @@ class DLTemplate {
          * 
          * @var DLAuth $auth
          */
-        $auth = DLAuth::get_instance();
+        $auth = DLAuth::new();
 
         /**
          * Token del sistema
@@ -518,13 +508,13 @@ class DLTemplate {
          */
         $replace = "<input type=\"hidden\" name=\"$1\" id=\"$1\" value=\"{$token}\" />";
 
-        $stromg_template = preg_replace($pattern, $replace, $stromg_template);
+        $stromg_template = \preg_replace($pattern, $replace, $stromg_template);
 
         $pattern = '/\@csrf\(\'(.*)\'\)/';
 
-        $stromg_template = preg_replace($pattern, $replace, $stromg_template);
+        $stromg_template = \preg_replace($pattern, $replace, $stromg_template);
 
-        return trim($stromg_template);
+        return \trim($stromg_template);
     }
 
     /**
@@ -537,7 +527,7 @@ class DLTemplate {
         $pattern = "/@markdown\((.*?)\)/";
         $replace = "<?php echo \DLCore\Compilers\DLMarkdown::parse($1); ?>";
 
-        return preg_replace($pattern, $replace, $string_template) ?? $string_template;
+        return \preg_replace($pattern, $replace, $string_template) ?? $string_template;
     }
 
     /**
@@ -550,7 +540,7 @@ class DLTemplate {
         $pattern = '/\{\{\s*(.*?)\s*\}\}/';
         $replace = "<?= $1; ?>";
 
-        return preg_replace($pattern, $replace, $string_template);
+        return \preg_replace($pattern, $replace, $string_template);
     }
 
     /**
@@ -562,7 +552,7 @@ class DLTemplate {
         $pattern = self::get_directive_parse("continue");
         $replace = "<?php continue; ?>";
 
-        return preg_replace($pattern, $replace, $input);
+        return \preg_replace($pattern, $replace, $input);
     }
 
     /**
@@ -572,7 +562,7 @@ class DLTemplate {
      */
     public static function parse_break(string $input): string {
         $pattern = self::get_directive_parse('break');
-        return preg_replace($pattern, '<?php break; ?>', $input);
+        return \preg_replace($pattern, '<?php break; ?>', $input);
     }
 
     /**
@@ -587,7 +577,7 @@ class DLTemplate {
         $pattern = "/(?<!\S)(\@varname\(([a-z]+), ((.*?))\))(?!\S)/";
         $replace = "<?php \$$2 = $3; ?>";
 
-        return trim(preg_replace($pattern, $replace, $input));
+        return \trim(\preg_replace($pattern, $replace, $input));
     }
 
     /**

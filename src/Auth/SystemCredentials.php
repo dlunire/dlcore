@@ -27,7 +27,7 @@ declare(strict_types=1);
 
 namespace DLCore\Auth;
 
-use DLCore\Config\DLConfig;
+use DLCore\Config\DatabaseManager;
 
 /**
  * Manejador de credenciales del sistema
@@ -39,5 +39,5 @@ use DLCore\Config\DLConfig;
  * @license AGPL-3.0 license
  */
 class SystemCredentials {
-    use DLConfig;
+    use DatabaseManager;
 }

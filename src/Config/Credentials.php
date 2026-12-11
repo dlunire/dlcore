@@ -179,7 +179,6 @@ final class Credentials implements CredentialsInterface {
      * @return void
      */
     private function load_credentiales(): void {
-
         $this->production = $this->get_value('DL_PRODUCTION', $this->production);
         $this->host = $this->get_value('DL_DATABASE_HOST', $this->host);
         $this->port = $this->get_value('DL_DATABASE_PORT', $this->port);
@@ -226,14 +225,14 @@ final class Credentials implements CredentialsInterface {
          * 
          * @var string
          */
-        $actual_type = gettype($value);
+        $actual_type = \gettype($value);
 
         /**
          * Tipo esperado para la propiedad seleccionada.
          * 
          * @var string
          */
-        $expected_type = gettype($default_value);
+        $expected_type = \gettype($default_value);
 
         $this->validate_type($property, $actual_type, $expected_type);
 
@@ -242,10 +241,10 @@ final class Credentials implements CredentialsInterface {
 
     /**
      * Valida el tipo de datos correspondiente a la propiedad.
-     *
-     * @param string $value Valor a ser analizado.
-     * @param string $expected Tipo esperado.
-     * @param string $varname Variable afectada.
+     * 
+     * @param string $varname Nombre de la varible.
+     * @param string $actual Valor actual.
+     * @param string $expected Valor esperado.
      * @return void
      */
     private function validate_type(string $varname, string $actual, string $expected): void {
@@ -279,73 +278,90 @@ final class Credentials implements CredentialsInterface {
         exit;
     }
 
+    /** {@inheritDoc} */
     public function is_production(): bool {
         return $this->production;
     }
 
+    /** {@inheritDoc} */
     public function get_host(): string {
         return $this->host;
     }
 
+    /** {@inheritDoc} */
     public function get_port(): int {
         return $this->port;
     }
 
+    /** {@inheritDoc} */
     public function get_username(): string {
         return $this->username;
     }
 
+    /** {@inheritDoc} */
     public function get_password(): string {
         return $this->password;
     }
 
+    /** {@inheritDoc} */
     public function get_database(): string {
         return $this->database ?? '';
     }
 
+    /** {@inheritDoc} */
     public function get_charset(): string {
         return $this->charset;
     }
 
+    /** {@inheritDoc} */
     public function get_collation(): string {
         return $this->collation;
     }
 
+    /** {@inheritDoc} */
     public function get_drive(): string {
         return strtolower(trim($this->drive));
     }
 
+    /** {@inheritDoc} */
     public function get_prefix(): string {
         return $this->prefix;
     }
 
+    /** {@inheritDoc} */
     public function get_mail_host(): string {
         return $this->mail_host;
     }
 
+    /** {@inheritDoc} */
     public function get_mail_username(): string {
         return $this->mail_username;
     }
 
+    /** {@inheritDoc */
     public function get_mail_password(): string {
         return $this->mail_password;
     }
 
+    /** {@inheritDoc */
     public function get_mail_port(): int {
         return $this->mail_port;
     }
 
+    /** {@inheritDoc */
     public function get_mail_company_name(): string {
         return $this->mail_company_name;
     }
 
+    /** {@inheritDoc */
     public function get_mail_contact(): string {
         return $this->mail_contact;
     }
 
-    public static function get_instance(object $credentials): self {
+    /** {@inheritDoc */
+    public static function new(object $credentials): self {
         if (!(self::$instance instanceof self)) {
-            self::$instance = new self($credentials);
+            self::$instance = new self(credentials: $credentials);
         }
 
         return self::$instance;

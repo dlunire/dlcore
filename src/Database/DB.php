@@ -26,7 +26,7 @@
 namespace DLCore\Database;
 
 use DLCore\Config\Credentials;
-use DLCore\Config\DLConfig;
+use DLCore\Config\DatabaseManager;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\AggregateExtreme;
@@ -54,23 +54,7 @@ use PDOException;
  */
 
 class DB implements SymbolTable {
-
-    use DLConfig;
     use QueryBuilder;
-
-    /**
-     * Operador lógico
-     * 
-     * @var string AND
-     */
-    public const string AND = "AND";
-
-    /**
-     * Operador lógico
-     * 
-     * @var string OR
-     */
-    public const string OR = "OR";
 
     /**
      * Tope de seguridad de `get()` cuando no hay `limit()` explícito.
@@ -1044,7 +1028,7 @@ class DB implements SymbolTable {
         if ($test) {
             return \trim($query);
         }
-
+        
         $stmt = $this->pdo->prepare($query);
         $stmt->execute($this->param);
 

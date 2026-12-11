@@ -32,7 +32,7 @@ class AuthTest extends Testcase {
     private DLAuth $auth;
 
     public function setup(): void {
-        $this->auth = DLAuth::get_instance();
+        $this->auth = DLAuth::new();
     }
 
     public function test_auth(): void {

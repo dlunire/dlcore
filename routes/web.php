@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use DLCore\Core\Data\SQL\Predicate;
+use DLCore\Core\Data\SQL\Range;
 use DLCore\Core\Output\View;
 use DLCore\Core\Validators\SQLIdentifierValidator;
 use DLCore\Database\AbstractModel;
@@ -34,7 +35,7 @@ function dlcore_welcome_csp(string $nonce): string {
         "base-uri 'self'",
         "form-action 'self'",
         "frame-ancestors 'none'",
-        'upgrade-insecure-requests',
+        // 'upgrade-insecure-requests',
     ]);
 }
 
@@ -57,23 +58,44 @@ DLRoute::get(uri: '/', controller: function () use ($route): string {
     ]);
 });
 
-DLRoute::get('/testing', function(): void {
-    
+DLRoute::get('/testing', function (): void {
+
     try {
         SQLIdentifierValidator::new('dfads@`')->validate();
-
     } catch (InvalidArgumentException $error) {
         echo $error->getMessage() . "\n";
     }
     return;
 }, [], 'text/plain');
 
-DLRoute::get('/db', function() {
-    return AbstractModel::where(predicate: Predicate::equal(
-        field: 'id',
-        value: '3'
-    ))->paginate(
-        page: 1,
-        rows: 20
-    );
-});
+// DLRoute::get(
+//     uri: '/db',
+//     controller: fn() => AbstractModel::where(predicate: Predicate::equal(
+//         field: 'id',
+//         value: '3'
+//     ))->paginate(
+//         page: 1,
+//         rows: 20
+//     )
+// );
+
+DLRoute::get(
+    uri: "/db/{page}",
+    controller: function (object $params) {
+        return [
+            "model" => AbstractModel::between(
+                field: 'id',
+                range: Range::new(
+                    from: '1',
+                    to: '10'
+                ),
+            )->paginate(
+                page: $params->page ?? 1,
+                rows: 3
+            ),
+            "params" => $params
+        ];
+    }
+)->filter_by_type(
+    ["page" => "integer"]
+);

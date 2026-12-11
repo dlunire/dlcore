@@ -25,8 +25,8 @@
 
 namespace DLCore\Database;
 
-use DLCore\Config\DLConfig;
-use DLCore\Core\Data\DTO\ValueRange;
+use DLCore\Config\DatabaseManager;
+use DLCore\Core\Data\SQL\Range;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\LogicalOperator;
@@ -46,7 +46,7 @@ use InvalidArgumentException;
  */
 trait QueryBuilder {
 
-    use DBProperties, DLConfig;
+    use DBProperties, DatabaseManager;
 
     /**
      * Establece el límite o rango de registros a devolver.
@@ -91,17 +91,18 @@ trait QueryBuilder {
         }
 
 
+        
         $this->load_table();
-
+        
         /**
          * Identifica la cantidad de registros existentes.
          * 
          * @var array|integer $quantity
-         */
+        */
         $quantity = 1;
         $data_quantity = $this->count();
         $quantity = $data_quantity['count'] ?? 0;
-
+        
         /**
          * Cantidad de registro de comienzo.
          * 
@@ -230,12 +231,12 @@ trait QueryBuilder {
      *
      * Ejemplo de uso:
      * ```php
-     * $query_builder->where_in('campo', ['valor1', 'valor2', 'valor3']);
+     * $query_builder->where_in(field: 'campo', values: ['valor1', 'valor2', 'valor3']);
      *
      * // Combinar con las condiciones anteriores mediante OR:
      * $query_builder->where_in(
-     *     'campo',
-     *     ['valor1', 'valor2'],
+     *     field: 'campo',
+     *     values: ['valor1', 'valor2'],
      *     LogicalOperator::OR
      * );
      * ```
@@ -295,7 +296,7 @@ trait QueryBuilder {
      * - Se añade la condición a la cláusula `WHERE`, respetando la lógica establecida.
      * 
      * @param string $field Requerido. Nombre del campo sobre el cual se aplicará la condición.
-     * @param ValueRange $range Requerido. Objeto que representa el rango de valores.
+     * @param Range $range Requerido. Objeto que representa el rango de valores.
      * @param LogicalOperator $logical Operador lógico opcional (`LogcalOperator::AND` por defecto).
      *                        Permite combinar con otras condiciones existentes.
      * 
@@ -305,7 +306,7 @@ trait QueryBuilder {
      */
     public function between(
         string $field,
-        ValueRange $range,
+        Range $range,
         LogicalOperator $logical = LogicalOperator::AND
     ): static {
         $field = SQLIdentifierValidator::new(identifier: $field)->validate(
@@ -330,8 +331,6 @@ trait QueryBuilder {
             key: $to_name,
             value: $range->to
         );
-
-        $field = $this->get_field(field: $field);
 
         /** @var string $condition Condición BETWEEN generada */
         $condition = "{$field} BETWEEN :{$from_name} AND :{$to_name}";
@@ -614,7 +613,7 @@ trait QueryBuilder {
         /** @var string|null $operation */
         $operation = $this->operation;
 
-        if (is_null($operation)) {
+        if ($operation === null) {
             $this->operation = self::SELECT;
         }
     }
@@ -640,7 +639,6 @@ trait QueryBuilder {
 
         $this->operation = $operation;
     }
-
 
     /**
      * Obtiene la operación SQL actual.
@@ -699,7 +697,8 @@ trait QueryBuilder {
     public array $conditions = [];
 
     protected function __construct(string $timezone = '+00:00') {
-        $this->pdo = $this->get_pdo($timezone);
+        $this->load_pdo($timezone);
+
         $this->clean();
     }
 

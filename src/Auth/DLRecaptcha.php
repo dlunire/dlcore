@@ -27,7 +27,7 @@ namespace DLCore\Auth;
 
 use DLRoute\Requests\DLRequest;
 use DLRoute\Server\DLServer;
-use DLCore\Config\DLConfig;
+use DLCore\Config\DatabaseManager;
 
 /**
  * Por ahora, procesa el reCAPTCHA creado por Google. En futuras
@@ -40,7 +40,7 @@ use DLCore\Config\DLConfig;
  */
 class DLRecaptcha {
 
-    use DLConfig;
+    use DatabaseManager;
 
     private static ?self $instance = NULL;
 

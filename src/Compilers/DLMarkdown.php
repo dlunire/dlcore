@@ -26,6 +26,7 @@
 namespace DLCore\Compilers;
 
 use DLRoute\Server\DLServer;
+use League\CommonMark\GithubFlavoredMarkdownConverter;
 
 /**
  * Permite parsear archivos Markdown con la ayuda de una 
@@ -48,11 +49,11 @@ class DLMarkdown {
     }
 
     /**
-     * Devuelve una instancia
+     * Devuelve una instancia de DLMarkdown
      *
      * @return self
      */
-    public static function getInstance(): self {
+    public static function from(): self {
         if (!self::$instance) {
             self::$instance = new self;
         }
@@ -83,9 +84,9 @@ class DLMarkdown {
          * 
          * @var string $filename
          */
-        $filename = "{$root}/resources/{$view}.md";
+        $filename = "{$root}" .  DIRECTORY_SEPARATOR . "resources" . DIRECTORY_SEPARATOR . "{$view}.md";
 
-        if (!file_exists($filename)) {
+        if (!\file_exists($filename)) {
             return $markdown;
         }
 
@@ -94,8 +95,8 @@ class DLMarkdown {
          * 
          * @var string $markdown
          */
-        $markdown = (string) file_get_contents($filename) ?? '';
-        $markdown = self::stringMarkdown($markdown);
+        $markdown = (string) \file_get_contents($filename) ?? '';
+        $markdown = self::string_markdown($markdown);
 
         return $markdown;
     }
@@ -103,27 +104,27 @@ class DLMarkdown {
     /**
      * Parsea contenido markdown con la ayuda de la clase `GithubFlavoredMarkdownConverter`.
      *
-     * @param string $stringMarkdown
+     * @param string $string_markdown
      * @return string
      */
-    public static function stringMarkdown(string $stringMarkdown): string {
-        $exists = class_exists('League\CommonMark\GithubFlavoredMarkdownConverter') &&
-            method_exists('League\CommonMark\GithubFlavoredMarkdownConverter', 'convert');
+    public static function string_markdown(string $string_markdown): string {
+        $exists = \class_exists(GithubFlavoredMarkdownConverter::class) &&
+            \method_exists(GithubFlavoredMarkdownConverter::class, 'convert');
 
         if ($exists) {
-            $converter = new \League\CommonMark\GithubFlavoredMarkdownConverter([
+            $converter = new GithubFlavoredMarkdownConverter([
                 'html_input' => 'strip',
                 'allow_unsafe_link' => false
             ]);
 
-            $stringMarkdown = $converter->convert($stringMarkdown);
+            $string_markdown = $converter->convert($string_markdown);
         }
 
         if (!$exists) {
-            $stringMarkdown = "<p>Procesa a instalar la herramienta que falta mediante la siguiente línea:</p>";
-            $stringMarkdown .= "<pre style=\"padding: 10px; border-radius: 5px; background-color: #00000050\">composer require league/commonmark</pre>";
+            $string_markdown = "<p>Procesa a instalar la herramienta que falta mediante la siguiente línea:</p>";
+            $string_markdown .= "<pre style=\"padding: 10px; border-radius: 5px; background-color: #00000050\">composer require league/commonmark</pre>";
         }
 
-        return $stringMarkdown;
+        return $string_markdown;
     }
 }
