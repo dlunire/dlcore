@@ -27,7 +27,7 @@ Esta dependencia es **intencional y estructural**, y forma parte del diseño arq
 ### Estado actual (v2.2.x)
 
 **Versión estable actual:** `v2.2.0` (2026-07-11)  
-**PHP mínimo:** `8.2+` (composer.json requiere `>=8.3`, compatible con 8.2)  
+**PHP mínimo:** `8.3+`  
 **Licencia:** AGPL-3.0-or-later (+ licencia comercial opcional)  
 **Dependencias obligatorias:** `dlunire/dlroute ^2.0`, `dlunire/dlstorage ^0.2.2`
 
@@ -390,7 +390,7 @@ DLRoute acts as the lower-level layer that abstracts the execution environment, 
 ### Current status (v2.2.x)
 
 **Current stable version:** `v2.2.0` (2026-07-11)  
-**Minimum PHP:** `8.2+` (composer.json requires `>=8.3`, compatible with 8.2)  
+**Minimum PHP:** `8.3+`  
 **License:** AGPL-3.0-or-later (+ optional commercial license)  
 **Required dependencies:** `dlunire/dlroute ^2.0`, `dlunire/dlstorage ^0.2.2`
 

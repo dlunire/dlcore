@@ -25,6 +25,104 @@
         rel="stylesheet" nonce="{{ $token }}">
 
     <link rel="stylesheet" href="{{ $route('style.css') }}" nonce="{{ $token }}">
+
+    <!-- Tema azul moderno para welcome — sobrescribe variables de style.css -->
+    <style nonce="{{ $token }}">
+        :root,
+        html[data-theme="dark"] {
+            /* Azul principal (blue-600) y azul brillante (blue-500) */
+            --accent-green: #2563eb;
+            --accent-green-bright: #3b82f6;
+
+            /* Chips y badges azules */
+            --chip-green-fg: #93c5fd;
+            --chip-green-border: rgba(96, 165, 250, 0.28);
+            --chip-green-bg: rgba(96, 165, 250, 0.08);
+
+            /* Changelog "added" en azul */
+            --changelog-cat-added-fg: #93c5fd;
+            --changelog-cat-added-bg: rgba(96, 165, 250, 0.14);
+            --changelog-cat-added-border: rgba(96, 165, 250, 0.32);
+
+            /* Demo / code snippets */
+            --demo-accent-fg: var(--accent-green-bright);
+            --demo-code-bg: rgba(96, 165, 250, 0.1);
+            --demo-code-border: rgba(96, 165, 250, 0.22);
+
+            /* Tree / selection / progress glow */
+            --tree-highlight-fg: #bfdbfe;
+            --tree-highlight-bg: rgba(96, 165, 250, 0.1);
+            --tree-highlight-border: rgba(96, 165, 250, 0.22);
+            --selection-bg: rgba(96, 165, 250, 0.32);
+            --header-progress-glow: 0 0 12px rgba(59, 130, 246, 0.45);
+
+            /* Panel kicker accent */
+            --panel-kicker-accent: rgba(59, 130, 246, 0.8);
+
+            /* Hero glow azul sutil */
+            --hero-fade-bottom: #070912;
+        }
+
+        html[data-theme="light"] {
+            --accent-cyan: #0284c7;
+            --accent-green-bright: #1d4ed8;
+            --nav-link-accent-bg: rgba(59, 130, 246, 0.07);
+            --nav-link-accent-border: rgba(59, 130, 246, 0.22);
+            --hero-fade-bottom: #eef4fb;
+        }
+
+        /* Ajustes visuales extra para el welcome */
+        .wh__badge {
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-green-bright));
+            color: #fff;
+        }
+        .wh-chip--blue,
+        .wh-chip--green {
+            background: var(--chip-green-bg);
+            border-color: var(--chip-green-border);
+            color: var(--chip-green-fg);
+        }
+        .btn--primary {
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-green-bright));
+            border: none;
+        }
+        .btn--primary:hover {
+            filter: brightness(1.08);
+        }
+        .header__progress-bar {
+            background: linear-gradient(90deg, var(--accent-green), var(--accent-green-bright));
+            box-shadow: var(--header-progress-glow);
+        }
+        .qs-step__num {
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-green-bright));
+        }
+        .qs-panel__badge {
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-green-bright));
+            color: #fff;
+        }
+        .eco-step__link--accent {
+            color: var(--accent-green-bright);
+        }
+        .eco-step__link--accent:hover {
+            color: var(--accent-green);
+        }
+        .footer__badge--license {
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-green-bright));
+            color: #fff;
+        }
+        .wh-install__link {
+            color: var(--accent-green-bright);
+        }
+        .wh-install__link:hover {
+            color: var(--accent-green);
+        }
+        .qs-cta__title {
+            background: linear-gradient(135deg, var(--accent-green-bright), var(--accent-green));
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+    </style>
     <script src="{{ $route('welcome.js') }}" defer nonce="{{ $token }}"></script>
 </head>
 
@@ -143,7 +241,7 @@
                 <div class="wh__layout">
                     <div class="wh__copy">
                         <p class="wh__eyebrow">
-                            <span class="wh__badge">PHP 8.2+</span>
+                            <span class="wh__badge">PHP 8.3+</span>
                             <span class="wh__eyebrow-text">Capa de aplicación · Kernel PHP</span>
                         </p>
 
@@ -164,12 +262,12 @@
                         </p>
 
                         <ul class="wh__chips" aria-label="Capacidades del kernel">
-                            <li class="wh-chip wh-chip--green">ORM</li>
-                            <li class="wh-chip">Plantillas</li>
-                            <li class="wh-chip wh-chip--orange">DLAuth</li>
-                            <li class="wh-chip wh-chip--amber">.env.type</li>
-                            <li class="wh-chip">Credenciales</li>
-                            <li class="wh-chip wh-chip--green">Project::run()</li>
+                            <li class="wh-chip wh-chip--blue">ORM</li>
+                            <li class="wh-chip wh-chip--blue">Plantillas</li>
+                            <li class="wh-chip wh-chip--blue">DLAuth</li>
+                            <li class="wh-chip wh-chip--blue">.env.type</li>
+                            <li class="wh-chip wh-chip--blue">Credenciales</li>
+                            <li class="wh-chip wh-chip--blue">Project::run()</li>
                         </ul>
 
                         <div class="wh__actions">
@@ -203,7 +301,7 @@
                                 </div>
                                 <div>
                                     <dt>PHP</dt>
-                                    <dd>≥ 8.2</dd>
+                                    <dd>≥ 8.3</dd>
                                 </div>
                                 <div>
                                     <dt>Licencia</dt>
@@ -709,7 +807,7 @@
                         </div>
                     </div>
                     <ul class="footer__badges" aria-label="Metadatos del paquete">
-                        <li class="footer__badge">PHP 8.2+</li>
+                        <li class="footer__badge">PHP 8.3+</li>
                         <li class="footer__badge">v2.2.0</li>
                         <li class="footer__badge"><code>dlunire/dlcore</code></li>
                         <li class="footer__badge footer__badge--license">AGPL-3.0</li>
