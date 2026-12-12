@@ -1097,7 +1097,6 @@ class DB implements SymbolTable {
     public static function new(string $timezone = '+00:00'): self {
         return new self(
             timezone: $timezone
-
         );
     }
 }
