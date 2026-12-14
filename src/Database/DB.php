@@ -26,7 +26,6 @@
 namespace DLCore\Database;
 
 use DLCore\Config\Credentials;
-use DLCore\Config\DatabaseManager;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\AggregateExtreme;
@@ -294,9 +293,11 @@ class DB implements SymbolTable {
      * @return self Instancia actual del objeto para permitir encadenamiento de métodos.
      */
     public function from(string $table): self {
-        $this->table = preg_replace("/\s+/i", ' ', $table);
-        $this->table = trim($this->table);
-        $this->table = "{$this->table}";
+        $this->table = SQLIdentifierValidator::new(
+            identifier: $table
+        )->validate(
+            method_name: 'DB::from(...)'
+        )->get_identifier();
 
         return $this;
     }

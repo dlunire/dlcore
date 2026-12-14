@@ -1,12 +1,10 @@
 <?php
 
 declare(strict_types=1);
-
-use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Data\SQL\Range;
 use DLCore\Core\Output\View;
 use DLCore\Core\Validators\SQLIdentifierValidator;
-use DLCore\Database\AbstractModel;
+use DLCore\Tests\Products;
 use DLRoute\Core\Routing\Router;
 use DLRoute\Requests\DLRoute;
 
@@ -80,10 +78,10 @@ DLRoute::get('/testing', function (): void {
 // );
 
 DLRoute::get(
-    uri: "/db/{page}",
+    uri: "/db/{page?}",
     controller: function (object $params) {
         return [
-            "model" => AbstractModel::between(
+            "model" => Products::between(
                 field: 'id',
                 range: Range::new(
                     from: '1',
@@ -91,7 +89,7 @@ DLRoute::get(
                 ),
             )->paginate(
                 page: $params->page ?? 1,
-                rows: 3
+                rows: 30
             ),
             "params" => $params
         ];

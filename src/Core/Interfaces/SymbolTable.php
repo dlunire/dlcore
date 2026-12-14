@@ -656,4 +656,73 @@ interface SymbolTable {
         0x5f => true,
         0x2e => true
     ];
+
+    /**
+     * Palabras reservadas SQL cuya presencia está prohibida durante la validación de consultas destinadas
+     * a utilizarse como tablas derivadas.
+     *
+     * Agrupa instrucciones de manipulación de datos (DML), definición de estructuras (DDL), control de
+     * transacciones (TCL), control de acceso (DCL) y ejecución de instrucciones o procedimientos.
+     *
+     * Su reconocimiento corresponde al autómata léxico, que debe distinguir las palabras reservadas de
+     * los identificadores, las cadenas literales y los comentarios SQL mediante sus respectivas
+     * transiciones de estado.
+     *
+     * La restricción evita admitir consultas que contengan operaciones de modificación, eliminación,
+     * definición de estructuras o ejecución de instrucciones ajenas al propósito de una tabla derivada.
+     *
+     * Esta política no sustituye la validación sintáctica ni representa un conjunto universal de palabras
+     * prohibidas para todos los dialectos SQL.
+     *
+     * @var array{
+     *      INSERT: true,
+     *      UPDATE: true,
+     *      DELETE: true,
+     *      REPLACE: true,
+     *      MERGE: true,
+     *      CREATE: true,
+     *      ALTER: true,
+     *      DROP: true,
+     *      TRUNCATE: true,
+     *      RENAME: true,
+     *      COMMIT: true,
+     *      ROLLBACK: true,
+     *      SAVEPOINT: true,
+     *      RELEASE: true,
+     *      GRANT: true,
+     *      REVOKE: true,
+     *      DENY: true,
+     *      EXEC: true,
+     *      EXECUTE: true,
+     *      CALL: true,
+     *      DO: true,
+     *      PREPARE: true,
+     *      DEALLOCATE: true
+     * }
+     */
+    public const array FORBIDDEN_KEYWORDS = [
+        'INSERT' => true,
+        'UPDATE' => true,
+        'DELETE' => true,
+        'REPLACE' => true,
+        'MERGE' => true,
+        'CREATE' => true,
+        'ALTER' => true,
+        'DROP' => true,
+        'TRUNCATE' => true,
+        'RENAME' => true,
+        'COMMIT' => true,
+        'ROLLBACK' => true,
+        'SAVEPOINT' => true,
+        'RELEASE' => true,
+        'GRANT' => true,
+        'REVOKE' => true,
+        'DENY' => true,
+        'EXEC' => true,
+        'EXECUTE' => true,
+        'CALL' => true,
+        'DO' => true,
+        'PREPARE' => true,
+        'DEALLOCATE' => true,
+    ];
 }
