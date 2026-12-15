@@ -30,6 +30,7 @@ use DLCore\Core\Data\SQL\Range;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\LogicalOperator;
+use DLCore\Core\Enums\Nullity;
 use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLCore\Core\Validators\SQLIdentifierValidator;
 use Exception;
@@ -510,19 +511,6 @@ trait QueryBuilder {
             "IS NULL", "IS NOT NULL" => $operator,
             default => $operator
         };
-    }
-
-    /**
-     * Valida si se trata de un operador de nulidad
-     *
-     * @param string $operator Operador a verificar
-     * @return boolean
-     */
-    protected function is_null_operator(string $operator): bool {
-        /** @var string[] $null_operators */
-        $null_operators = ["IS NULL", "IS NOT NULL", "IS TRUE", "IS FALSE"];
-
-        return \in_array($operator, $null_operators, true);
     }
 
     /**
