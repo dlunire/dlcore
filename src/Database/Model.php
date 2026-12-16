@@ -26,14 +26,12 @@
 namespace DLCore\Database;
 
 use DLCore\Core\Errors\InvalidSQLFormatException;
-use DLRoute\Requests\DLRequest;
 use DLCore\Config\Credentials;
 use DLCore\Config\DatabaseManager;
-use DLCore\Config\DLValues;
 use DLCore\Config\Environment;
-use DLCore\Core\Data\DTO\Range;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
+use DLCore\Core\Data\SQL\Range;
 use DLCore\Core\Enums\LogicalOperator;
 use DLCore\Core\Validators\SQLIdentifierValidator;
 use Error;
@@ -57,9 +55,6 @@ use Error;
  * @license AGPL-3.0 license
  */
 abstract class Model {
-
-    use DLValues;
-    use DatabaseManager;
 
     /**
      * Nombre de la tabla definida por el programador.

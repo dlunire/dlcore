@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace DLCore\Config;
 
+use Override;
+
 /**
  * DBConection
  *
@@ -29,8 +31,7 @@ namespace DLCore\Config;
  *
  * @copyright Copyright (c) 2026 David E Luna M
  */
-final class DBConection {
-    use DatabaseManager;
+final class DBConection extends DatabaseManager {
 
     /**
      * Instancia única de la clase.

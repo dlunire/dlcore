@@ -26,12 +26,13 @@
 namespace DLCore\Config;
 
 use DLCore\Core\Enums\Drive;
+use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLCore\Core\Parsers\Slug\Path;
+use DLCore\Core\Validators\SQLIdentifierValidator;
 use DLRoute\Requests\DLOutput;
 use DomainException;
 use Error;
 use Exception;
-use InvalidArgumentException;
 use PDO;
 use PDOException;
 
@@ -64,7 +65,7 @@ use PDOException;
  * @method string get_sqlite_dsn(string $database) Construye el DSN de una base de datos SQLite.
  * @method string get_field(string $field) Adapta un identificador SQL al formato del motor.
  */
-trait DatabaseManager {
+abstract class DatabaseManager {
 
     use DLEnvironment;
 
@@ -75,14 +76,14 @@ trait DatabaseManager {
      *
      * @var PDO $pdo
      */
-    protected readonly PDO $pdo;
+    private readonly PDO $pdo;
 
     /**
      * Zona horaria que será implementada solamente para SQLite.
      * 
      * @var non-empty-string $timezone
      */
-    protected static string $timezone = "+00:00";
+    private string $timezone = "+00:00";
 
     /**
      * Inicializa la conexión PDO utilizando las credenciales configuradas y el motor de base de
@@ -99,7 +100,7 @@ trait DatabaseManager {
      *
      * @throws PDOException Si ocurre un error durante la creación o configuración de la conexión.
      */
-    public function load_pdo(string $timezone = '+00:00'): void {
+    protected function load_pdo(string $timezone = '+00:00'): void {
 
         /**
          * Credenciales de conexión necesarias para establecer la conexión
@@ -237,71 +238,6 @@ trait DatabaseManager {
     }
 
     /**
-     * Gestiona excepciones y errores producidos durante las operaciones de la capa de persistencia.
-     *
-     * Genera una respuesta HTTP con código 500 y contenido JSON. En entorno de producción, registra el
-     * error mediante el sistema de logs y finaliza la ejecución. En otros entornos, genera la respuesta
-     * de error mediante Output.
-     *
-     * Permite habilitar el envío de información por correo mediante el parámetro correspondiente.
-     *
-     * @param PDOException|Exception|Error $error Excepción o error que será gestionado.
-     * @param bool $mail Determina si se habilita el envío de información por correo. Por defecto, false.
-     *
-     * @return void
-     */
-    protected function exception(PDOException|Exception|Error $error, bool $mail = false): void {
-        header('Content-Type: application/json; charset=utf8', true, 500);
-
-        /**
-         * Credenciales y parámetros de configuración del entorno.
-         *
-         * @var Credentials $credentials
-         */
-        $credentials = $this->get_credentials();
-
-        /**
-         * Indica si la aplicación se encuentra en modo de producción.
-         *
-         * @var bool $is_producton
-         */
-        $is_producton = $credentials->is_production();
-
-        /**
-         * Mensaje principal asociado al contexto del error.
-         *
-         * @var string $message
-         */
-        $message = $mail
-            ? "Error en el envío del correo electrónico"
-            : "Error en la base de datos";
-
-        /**
-         * Estructura de datos que contiene el estado y los detalles del error.
-         *
-         * @var array{
-         *     status: bool,
-         *     error: string,
-         *     details: PDOException|Exception|Error
-         * } $error
-         */
-        $error = [
-            "status" => false,
-            "error" => $message,
-            "details" => $error
-        ];
-
-        if ($is_producton) {
-            echo "Error 500";
-            Logs::save('database.json', $error);
-            exit;
-        }
-
-        echo DLOutput::get_json($error, true);
-        exit;
-    }
-
-    /**
      * Construye la cadena de conexión (DSN) correspondiente al motor de base de datos seleccionado.
      *
      * Obtiene las credenciales de conexión y genera el DSN con los parámetros específicos de cada motor,
@@ -425,72 +361,6 @@ trait DatabaseManager {
     }
 
     /**
-     * Valida y adapta un identificador SQL a la sintaxis correspondiente al motor de base de datos seleccionado.
-     *
-     * Elimina los espacios en blanco al inicio y al final del identificador, comprueba que no esté vacío y
-     * aplica los delimitadores de identificadores utilizados por cada motor:
-     *
-     * - MySQL y MariaDB: acentos graves (`).
-     * - PostgreSQL y SQLite: comillas dobles (").
-     *
-     * @param string $field Identificador SQL que será validado y adaptado.
-     *
-     * @return string Identificador SQL delimitado según el motor de base de datos.
-     *
-     * @throws InvalidArgumentException Si el identificador está vacío.
-     */
-    protected function get_field(string $field): string {
-        $field = \trim($field);
-
-        if ($field === '') {
-            throw new InvalidArgumentException("El campo «\$field» es requerido");
-        }
-
-        /**
-         * Credenciales y parámetros de configuración del entorno.
-         *
-         * @var Credentials $credentials
-         */
-        $credentials = $this->get_credentials();
-
-        /**
-         * Identificador textual del motor de base de datos configurado.
-         *
-         * @var string $drive_string
-         */
-        $drive_string = $credentials->get_drive();
-
-        /**
-         * Controlador reconocido a partir de su identificador textual.
-         *
-         * @var Drive|null $drive
-         */
-        $drive = Drive::tryFrom($drive_string);
-
-        if ($drive === null) {
-            throw new DomainException(
-                message: \trim($drive_string) === ''
-                    ? "La configuración «DL_DATABASE_DRIVE» es obligatoria y no puede estar vacía. Se recibió una cadena sin contenido."
-                    : "El motor de base de datos «{$drive_string}» no está soportado.",
-                code: 500
-            );
-        }
-
-        /**
-         * Identificador SQL delimitado de acuerdo con el motor seleccionado.
-         *
-         * @var string $new_field
-         */
-        $new_field = match ($drive->value) {
-            "mariadb", "mysql" => "`{$field}`",
-            "pgsql", "sqlite", "sqlite3" => "\"{$field}\"",
-            default => "`{$field}`",
-        };
-
-        return $new_field;
-    }
-
-    /**
      * Obtiene la instancia PDO utilizada por la conexión.
      *
      * Permite acceder directamente a la instancia PDO para ejecutar operaciones que requieran
@@ -500,5 +370,9 @@ trait DatabaseManager {
      */
     public function get_pdo(): PDO {
         return $this->pdo;
+    }
+
+    public function get_timezone(): string {
+        return $this->timezone;
     }
 }

@@ -35,9 +35,7 @@ use DLCore\Config\Logs;
 use DLCore\Interfaces\AuthInterface;
 use Error;
 
-class DLAuth implements AuthInterface {
-
-    use DatabaseManager;
+class DLAuth extends DatabaseManager implements AuthInterface {
 
     /**
      * Instancia de clase

@@ -52,7 +52,7 @@ use PDOException;
  * @license AGPL-3.0 license
  */
 
-class DB implements SymbolTable {
+final class DB implements SymbolTable {
     use QueryBuilder;
 
     /**
@@ -167,7 +167,7 @@ class DB implements SymbolTable {
         $db->set_show_tables();
 
         /** @var Credentials $credentials Credenciales del sistema. */
-        $credentials = $db->get_credentials();
+        $credentials = $db->dbconection->get_credentials();
 
         /** @var string $drive Motor de la base de datos en uso. */
         $drive = $credentials->get_drive();
@@ -548,7 +548,7 @@ class DB implements SymbolTable {
      * @throws Exception
      */
     public function replace(array $fields, bool $test = false): string|bool {
-        $credentials = $this->get_credentials();
+        $credentials = $this->dbconection->get_credentials();
 
         /** @var string $drive */
         $drive = $credentials->get_drive();
@@ -576,7 +576,7 @@ class DB implements SymbolTable {
         $table = $this->table;
 
         /** @var Credentials $drive */
-        $drive = $this->get_credentials();
+        $drive = $this->dbconection->get_credentials();
 
         if ($this->empty($table)) {
             throw new Error("Seleccione una tabla");
@@ -602,8 +602,8 @@ class DB implements SymbolTable {
                         array_push($keys, $this->get_field_quote($new_key));
                         array_push($new_keys, ":$new_key");
                     }
-
-                    $register[":" . $new_key] = $new_value;
+                    
+                    $register[":{$new_key}"] = $new_value;
                 }
 
                 array_push($values, $register);
@@ -654,15 +654,15 @@ class DB implements SymbolTable {
      * @return string Nombre del campo con las comillas correspondientes.
      */
     private function get_field_quote(string $field): string {
-        $field = trim($field);
+        $field = \trim($field);
 
         /** Obtiene las credenciales de la base de datos desde las variables de entorno. */
-        $credentials = $this->get_credentials();
+        $credentials = $this->dbconection->get_credentials();
 
         /** @var string $drive Motor de base de datos en uso. */
         $drive = $credentials->get_drive();
 
-        return in_array($drive, self::DRIVERS)
+        return \in_array($drive, self::DRIVERS)
             ? "`{$field}`"
             : "\"{$field}\"";
     }
@@ -765,13 +765,13 @@ class DB implements SymbolTable {
             ->set_params(key: "rows", value: (int) $rows);
 
         /** Credenciales del sistema */
-        $credentials = $this->get_credentials();
+        $credentials = $this->dbconection->get_credentials();
 
         /** @var string $drive */
         $drive = $credentials->get_drive();
 
         /** @var bool $is_mysql */
-        $is_mysql = in_array($drive, self::DRIVERS);
+        $is_mysql = \in_array($drive, self::DRIVERS);
 
         if ($is_mysql) {
             return " LIMIT :offset, :rows";
@@ -1093,10 +1093,10 @@ class DB implements SymbolTable {
      * Devuelve una instancia de DB
      * 
      * @param string $timezone Zona horaria elegida
-     * @return self
+     * @return static
      */
-    public static function new(string $timezone = '+00:00'): self {
-        return new self(
+    public static function new(string $timezone = '+00:00'): static {
+        return new static(
             timezone: $timezone
         );
     }

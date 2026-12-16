@@ -26,15 +26,16 @@
 namespace DLCore\Database;
 
 use DLCore\Config\DatabaseManager;
+use DLCore\Config\DBConection;
 use DLCore\Core\Data\SQL\Range;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
 use DLCore\Core\Enums\LogicalOperator;
-use DLCore\Core\Enums\Nullity;
 use DLCore\Core\Errors\InvalidSQLFormatException;
 use DLCore\Core\Validators\SQLIdentifierValidator;
 use Exception;
 use InvalidArgumentException;
+use PDO;
 
 /**
  * Ayuda a validar las entradas del usuario.
@@ -47,7 +48,11 @@ use InvalidArgumentException;
  */
 trait QueryBuilder {
 
-    use DBProperties, DatabaseManager;
+    use DBProperties;
+
+    protected PDO $pdo;
+
+    protected DBConection $dbconection;
 
     /**
      * Establece el límite o rango de registros a devolver.
@@ -497,22 +502,6 @@ trait QueryBuilder {
         return $this;
     }
 
-
-    /**
-     * Devuelve el operador normalizado.
-     *
-     * @param string $operator Operador a ser procesado.
-     * @return string Operador en su forma estándar.
-     */
-    protected function get_operator(string $operator): string {
-        $operator = strtoupper(trim($operator));
-
-        return match ($operator) {
-            "IS NULL", "IS NOT NULL" => $operator,
-            default => $operator
-        };
-    }
-
     /**
      * Carga el nombre de la tabla a partir de una consulta SQL.
      *
@@ -685,8 +674,9 @@ trait QueryBuilder {
     public array $conditions = [];
 
     protected function __construct(string $timezone = '+00:00') {
-        $this->load_pdo($timezone);
-
+        // $this->load_pdo($timezone);
+        $this->dbconection = DBConection::from(timezone: $timezone);
+        $this->pdo = $this->dbconection->get_pdo();
         $this->clean();
     }
 

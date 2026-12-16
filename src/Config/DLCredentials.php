@@ -147,7 +147,7 @@ trait DLCredentials {
      *
      * @return Credentials
      */
-    protected function get_credentials(): Credentials {
+    public function get_credentials(): Credentials {
         /**
          * Veritica primero si está vacía las variables de entorno.
          * 

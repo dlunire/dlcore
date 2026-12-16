@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DLCore\Database;
 
+use DLCore\Config\DBConection;
 use DLCore\Core\Data\SQL\Range;
 use DLCore\Core\Data\SQL\Paginate;
 use DLCore\Core\Data\SQL\Predicate;
@@ -26,7 +27,7 @@ final class ModelQuery implements ModelQueryInterface, SymbolTable {
     private function __construct(
         private readonly DB $db
     ) {
-        $this->pdo = $db->get_pdo();
+        $this->pdo = DBConection::from()->get_pdo();
     }
 
     /**

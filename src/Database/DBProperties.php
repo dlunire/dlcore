@@ -25,8 +25,6 @@
 
 namespace DLCore\Database;
 
-use DLCore\Config\DatabaseManager;
-
 /**
  * Proporciona las propiedades compartidas para la construcción y ejecución
  * de consultas SQL en la capa de acceso a datos.
