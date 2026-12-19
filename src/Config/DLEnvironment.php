@@ -50,7 +50,7 @@ trait DLEnvironment {
      */
     private function get_env(): string {
         /** @var non-empty-string $file */
-        $file = "/.env.type";
+        $file = "/.env/dlunire.type";
 
         /**
          * Variables de entorno.

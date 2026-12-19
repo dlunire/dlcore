@@ -195,7 +195,7 @@ final class DB implements SymbolTable {
      * @return string|bool
      */
     public function update(array $fields, bool $test = false): string | bool {
-        $this->set_operation(self::UPDATE);
+        $this->set_operation(operation: self::UPDATE);
 
         /**
          * Indicador de si se ha completado el proceso de actualización.
@@ -204,7 +204,7 @@ final class DB implements SymbolTable {
          */
         $completed = false;
 
-        if ($this->empty($fields)) {
+        if ($this->empty(value: $fields)) {
             throw new Error("Especifique los campos a modificar\n<br>");
         }
 
@@ -221,7 +221,7 @@ final class DB implements SymbolTable {
             $key = ":{$field}";
 
 
-            if (array_key_exists($key, $this->param)) {
+            if (\array_key_exists($key, $this->param)) {
                 array_push($new_fields, "{$field} = {$key}_v");
                 $this->param["{$key}_v"] = $value;
 
@@ -233,7 +233,7 @@ final class DB implements SymbolTable {
         }
 
         $params = $this->param;
-        $query = "UPDATE {$this->table} SET " . join(", ", $new_fields);
+        $query = "UPDATE {$this->table} SET " . join(separator: ", ", array: $new_fields);
 
         if (!($this->empty($this->options))) {
             $query .= $this->options;
@@ -245,9 +245,9 @@ final class DB implements SymbolTable {
             return $query;
         }
 
-        $stmt = $this->pdo->prepare($query);
+        $stmt = $this->pdo->prepare(query: $query);
 
-        $completed = $stmt->execute($params);
+        $completed = $stmt->execute(params: $params);
 
         return $completed;
     }
@@ -277,8 +277,8 @@ final class DB implements SymbolTable {
             return $query;
         }
 
-        $stmt = $this->pdo->prepare($query);
-        $completed = $stmt->execute($param);
+        $stmt = $this->pdo->prepare(query: $query);
+        $completed = $stmt->execute(params: $param);
 
         return $completed;
     }
@@ -331,15 +331,15 @@ final class DB implements SymbolTable {
 
         $this->param = [...$this->param, ...$param];
 
-        if ($this->empty($query)) {
+        if ($this->empty(value: $query)) {
             throw new Error("La consulta no puede estar vacía", 500);
         }
 
-        $stmt = $this->pdo->prepare($query);
+        $stmt = $this->pdo->prepare(query: $query);
         $stmt->execute($this->param);
 
         $this->clean();
-        $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $data = $stmt->fetchAll(mode: PDO::FETCH_ASSOC);
 
         return $data;
     }
@@ -357,7 +357,7 @@ final class DB implements SymbolTable {
         $this->allow_unlimited = true;
         $this->limit = -1;
 
-        return $this->get($param);
+        return $this->get(param: $param);
     }
 
     /**
@@ -399,21 +399,21 @@ final class DB implements SymbolTable {
         $this->param = [...$this->param, ...$param];
 
         // Si la consulta está vacía, intenta establecer una consulta SELECT.
-        if ($this->empty($this->query)) {
+        if ($this->empty(value: $this->query)) {
             $this->select();
         }
 
         // Si la consulta sigue vacía, lanza un error.
-        if ($this->empty($this->query)) {
+        if ($this->empty(value: $this->query)) {
             throw new Error("La consulta SQL no puede estar vacía");
         }
 
         // Prepara y ejecuta la consulta.
-        $stmt = $this->pdo->prepare($this->query);
-        $stmt->execute($this->param);
+        $stmt = $this->pdo->prepare(query: $this->query);
+        $stmt->execute(params: $this->param);
 
         // Obtiene el primer registro como un array asociativo.
-        $data = $stmt->fetch(PDO::FETCH_ASSOC);
+        $data = $stmt->fetch(mode: PDO::FETCH_ASSOC);
 
         // Limpia el estado del objeto para futuras consultas.
         $this->clean();
@@ -461,11 +461,11 @@ final class DB implements SymbolTable {
         $this->set_options();
 
         // Tipos de consultas elegidas:
-        if ($this->empty($this->table)) {
+        if ($this->empty(value: $this->table)) {
             throw new Error("Debe seleccionar una tabla");
         }
 
-        if ($this->empty($this->select)) {
+        if ($this->empty(value: $this->select)) {
             $this->select = "*";
         }
 
@@ -482,11 +482,11 @@ final class DB implements SymbolTable {
             $query = "{$operation} FROM {$this->table}{$this->options}";
         }
 
-        if (!($this->empty($this->queryLast)) && !($this->empty($this->column))) {
+        if (!($this->empty(value: $this->queryLast)) && !($this->empty(value: $this->column))) {
             $query = "SELECT {$this->select} FROM {$this->table} WHERE {$this->column} = (SELECT MAX({$this->column}) FROM {$this->table}) LIMIT 1";
         }
 
-        if ($this->empty($query)) {
+        if ($this->empty(value: $query)) {
             $this->select();
         }
 
@@ -506,11 +506,11 @@ final class DB implements SymbolTable {
      * @return bool
      */
     private function empty(array | string $value): bool {
-        if (\is_string($value)) {
-            return empty(trim($value));
+        if (\is_string(value: $value)) {
+            return \empty(var: \trim(string: $value));
         }
 
-        return empty($value);
+        return \empty(var: $value);
     }
 
     /**  
@@ -531,8 +531,8 @@ final class DB implements SymbolTable {
      *                     En modo de prueba, retorna la consulta SQL en formato de cadena.
      */
     public function insert(array $fields, bool $test = false): string|bool {
-        $this->set_operation(self::INSERT);
-        return $this->create($fields, $test);
+        $this->set_operation(operation: self::INSERT);
+        return $this->create(fields: $fields, test: $test);
     }
 
     /**
@@ -557,8 +557,8 @@ final class DB implements SymbolTable {
             throw new Exception("REPLACE INTO no es compatible con {$drive}. Solo está disponible para MySQL/MariaDB", 500);
         }
 
-        $this->set_operation(self::REPLACE);
-        return $this->create($fields, $test, self::REPLACE);
+        $this->set_operation(operation: self::REPLACE);
+        return $this->create(fields: $fields, test: $test, operation: self::REPLACE);
     }
 
 
@@ -588,25 +588,25 @@ final class DB implements SymbolTable {
 
         foreach ($fields as $key => $value) {
             if (\is_string($key)) {
-                array_push($keys, $this->get_field_quote($key));
-                array_push($new_keys, ":{$key}");
+                \array_push(array: $keys, values: $this->get_field_quote($key));
+                \array_push(array: $new_keys, values: ":{$key}");
 
                 $values[":{$key}"] = $value;
             }
 
-            if (\is_array($value) && is_numeric($key)) {
+            if (\is_array(value: $value) && is_numeric(value: $key)) {
                 $register = [];
 
                 foreach ($value as $new_key => $new_value) {
                     if ($key === 0) {
-                        array_push($keys, $this->get_field_quote($new_key));
-                        array_push($new_keys, ":$new_key");
+                        \array_push($keys, $this->get_field_quote($new_key));
+                        \array_push($new_keys, ":$new_key");
                     }
                     
                     $register[":{$new_key}"] = $new_value;
                 }
 
-                array_push($values, $register);
+                \array_push(array: $values, values: $register);
             }
         }
 
@@ -614,12 +614,13 @@ final class DB implements SymbolTable {
         $this->values = $values;
         $this->new_keys = \join(separator: ", ", array: $new_keys);
 
-        $query = \in_array($drive, self::DRIVERS)
+        // TODO: esto debe contrastarse frente a un enumerador.
+        $query = \in_array(needle: $drive, haystack: self::DRIVERS)
             ? "{$operation} INTO `{$this->table}` ({$this->select}) VALUES ({$this->new_keys})"
             : "{$operation} INTO {$this->table} ({$this->select}) VALUES ({$this->new_keys})";
 
         if (!$test) {
-            $stmt = $this->pdo->prepare($query);
+            $stmt = $this->pdo->prepare(query: $query);
 
             if (\array_key_exists(0, $this->values)) {
                 $this->pdo->beginTransaction();
@@ -633,7 +634,7 @@ final class DB implements SymbolTable {
             }
 
             $this->clean();
-            return $stmt->execute($this->values);
+            return $stmt->execute(params: $this->values);
         }
 
         if ($test) {
@@ -662,7 +663,7 @@ final class DB implements SymbolTable {
         /** @var string $drive Motor de base de datos en uso. */
         $drive = $credentials->get_drive();
 
-        return \in_array($drive, self::DRIVERS)
+        return \in_array(needle: $drive, haystack: self::DRIVERS)
             ? "`{$field}`"
             : "\"{$field}\"";
     }
