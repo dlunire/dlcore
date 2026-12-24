@@ -500,17 +500,21 @@ final class DB implements SymbolTable {
     }
 
     /**
-     * Comprueba si una variable está vacía.
-     * 
-     * @param array | string $value
-     * @return bool
+     * Determina si un valor se considera vacío.
+     *
+     * Reglas:
+     * - `string`: es vacío si queda sin caracteres tras aplicar `trim()`
+     *   (cadena vacía o solo espacios en blanco).
+     * - `array`: es vacío si no contiene ningún elemento (`[]`).
+     *
+     * Nota: el contenido de los elementos no se evalúa. Un array como `[null]`,
+     * `[0]` o `['id' => 1]` NO se considera vacío, porque tiene al menos un elemento.
+     *
+     * @param array|string $value Valor a evaluar.
+     * @return bool `true` si el valor se considera vacío; `false` en caso contrario.
      */
     private function empty(array | string $value): bool {
-        if (\is_string(value: $value)) {
-            return \empty(var: \trim(string: $value));
-        }
-
-        return \empty(var: $value);
+        return $value === [] || (\is_string($value) && \trim($value) === '');
     }
 
     /**  
@@ -602,7 +606,7 @@ final class DB implements SymbolTable {
                         \array_push($keys, $this->get_field_quote($new_key));
                         \array_push($new_keys, ":$new_key");
                     }
-                    
+
                     $register[":{$new_key}"] = $new_value;
                 }
 
@@ -1030,7 +1034,7 @@ final class DB implements SymbolTable {
         if ($test) {
             return \trim($query);
         }
-        
+
         $stmt = $this->pdo->prepare($query);
         $stmt->execute($this->param);
 
