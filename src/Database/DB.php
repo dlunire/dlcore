@@ -150,21 +150,22 @@ final class DB implements SymbolTable {
     /**
      * Obtiene la lista de todas las tablas de la base de datos.
      *
-     * Este método recupera la lista de tablas de la base de datos en función del 
-     * motor de base de datos utilizado. Soporta MySQL, MariaDB, PostgreSQL y SQLite.
+     * Este método recupera la lista de tablas de la base de datos en función del motor de base de
+     * datos utilizado. Soporta MySQL, MariaDB, PostgreSQL y SQLite.
      *
      * @param int $page Número de página para la paginación de los resultados.
      * @param int $rows Número de filas por página.
      * 
      * @return Paginate Listado paginado de las tablas de la base de datos.
-     *
      * @throws PDOException Si ocurre un error en la consulta.
      */
     public static function show_tables(int $page = 1, int $rows = 200): Paginate {
         /** @var DB $db Instancia de la base de datos. */
-        $db = self::get_instance();
+        $db = self::new();
 
-        $db->set_show_tables();
+        $db->set_show_tables(
+            show: true
+        );
 
         /** @var Credentials $credentials Credenciales del sistema. */
         $credentials = $db->dbconection->get_credentials();
@@ -180,29 +181,64 @@ final class DB implements SymbolTable {
         };
 
         /** @var Paginate $paginate Resultado de la consulta con paginación aplicada. */
-        $paginate = $db->query($query)
-            ->paginate($page, $rows);
+        $paginate = $db->query(query: $query)
+            ->paginate(
+                page: $page,
+                rows: $rows
+            );
 
-        $db->set_show_tables(show: false);
+        $db->set_show_tables(
+            show: false
+        );
 
         return $paginate;
     }
 
     /**
-     * Actualiza los registros de una tabla
+     * Actualiza los registros de una tabla SQL.
      *
-     * @param boolean $test
-     * @return string|bool
+     * Genera y ejecuta una sentencia `UPDATE` sobre la tabla configurada mediante
+     * {@see self::from()} o {@see self::query()}, aplicando las condiciones establecidas
+     * con {@see self::where()} u otros métodos del constructor de consultas.
+     *
+     * Los nombres de los campos se validan con {@see SQLIdentifierValidator}. La validación
+     * recorta los extremos (`trim`) y el identificador resultante se utiliza para construir
+     * el marcador del parámetro; la asignación `SET` conserva el nombre original de la clave
+     * en `$fields`. Los valores se enlazan como parámetros PDO y nunca se interpolan en la
+     * sentencia. Si un campo ya existe como parámetro de la consulta (por ejemplo, en la
+     * cláusula `WHERE`), se genera un marcador alternativo para evitar colisiones.
+     *
+     * Si algún nombre de campo no cumple el formato SQL permitido, se lanza
+     * {@see InvalidSQLFormatException} y la sentencia no se ejecuta.
+     *
+     * En modo de prueba (`$test = true`) devuelve la sentencia SQL generada sin ejecutarla;
+     * en modo normal devuelve el resultado de la ejecución.
+     *
+     * Ejemplo de uso:
+     * ```php
+     * $db->from('products')
+     *     ->where(Predicate::equal(field: 'id', value: 1))
+     *     ->update(fields: ['price' => 100]);
+     * ```
+     *
+     * @param array<string, mixed> $fields Arreglo asociativo con los nombres de los campos
+     *                                      y los nuevos valores que se asignarán.
+     * @param bool $test Indica si se ejecutará en modo de prueba (`true`) o en modo real (`false`).
+     *
+     * @return string|bool Retorna la consulta SQL generada si `$test` es `true`;
+     *                     de lo contrario, retorna `true` si la actualización se ejecutó con éxito
+     *                     o `false` si falló.
+     *
+     * @throws Error Si `$fields` está vacío o no se ha definido una tabla antes de actualizar.
+     * @throws InvalidSQLFormatException Si alguno de los nombres de campo no cumple el formato SQL permitido.
+     * @throws PDOException Si ocurre un error al preparar la consulta (incluido el caso en que
+     *                      `PDO::prepare()` devuelva `false`) o al ejecutarla.
+     * @throws Exception Si la operación de la instancia ya fue definida previamente.
+     *
+     * @since 3.0.0
      */
     public function update(array $fields, bool $test = false): string | bool {
         $this->set_operation(operation: self::UPDATE);
-
-        /**
-         * Indicador de si se ha completado el proceso de actualización.
-         * 
-         * @var boolean
-         */
-        $completed = false;
 
         if ($this->empty(value: $fields)) {
             throw new Error("Especifique los campos a modificar\n<br>");
@@ -214,30 +250,46 @@ final class DB implements SymbolTable {
 
         $this->set_options();
 
+        /** @var array $new_fields */
         $new_fields = [];
+
+        /** @var array $params */
         $params = [];
 
         foreach ($fields as $field => $value) {
-            $key = ":{$field}";
-
+            $key = ':' . SQLIdentifierValidator::new(
+                identifier: $field
+            )->validate(
+                method_name: 'DB::update(...)'
+            )->get_identifier();
 
             if (\array_key_exists($key, $this->param)) {
-                array_push($new_fields, "{$field} = {$key}_v");
+                \array_push($new_fields, "{$field} = {$key}_v");
                 $this->param["{$key}_v"] = $value;
 
                 continue;
             }
 
-            array_push($new_fields, "{$field} = {$key}");
+            \array_push($new_fields, "{$field} = {$key}");
             $this->param[$key] = $value;
         }
 
         $params = $this->param;
-        $query = "UPDATE {$this->table} SET " . join(separator: ", ", array: $new_fields);
+
+        /** @var string[] $query_array */
+        $query_array = ["UPDATE {$this->table} SET " . \join(
+            separator: ", ",
+            array: $new_fields
+        )];
 
         if (!($this->empty($this->options))) {
-            $query .= $this->options;
+            $query_array[] = $this->options;
         }
+
+        $query = \join(
+            separator: "",
+            array: $query_array
+        );
 
         $this->clean();
 
@@ -245,11 +297,23 @@ final class DB implements SymbolTable {
             return $query;
         }
 
+        /** @var false|\PDOStatement $stmt */
         $stmt = $this->pdo->prepare(query: $query);
 
-        $completed = $stmt->execute(params: $params);
+        if ($stmt === false) {
+            $errorInfo = $this->pdo->errorInfo();
 
-        return $completed;
+            throw new PDOException(
+                message: sprintf(
+                    'No se pudo preparar la consulta SQL [%s]: %s',
+                    $errorInfo[0] ?? 'HY000',
+                    $errorInfo[2] ?? 'Error desconocido de PDO'
+                ),
+                code: (int) ($errorInfo[1] ?? 0)
+            );
+        }
+
+        return $stmt->execute(params: $params);
     }
 
     /**
