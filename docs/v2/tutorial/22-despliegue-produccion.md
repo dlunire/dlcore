@@ -33,7 +33,7 @@ El diseño separa `public/` del resto del código. Nunca apuntes el virtual host
 
 | Requisito | Detalle |
 |-----------|---------|
-| PHP | **8.2+** ([`composer.json` de DLCore](../../composer.json)) |
+| PHP | **8.2+** ([`composer.json` de DLCore](../../../composer.json)) |
 | Extensiones | `pdo` + driver del motor (`pdo_mysql`, `pdo_pgsql`, `pdo_sqlite`), `mbstring`, `json`, `openssl`, `session` |
 | Composer | En el servidor o en CI con artefacto desplegado |
 | Servidor web | Apache con `mod_rewrite` **o** Nginx + PHP-FPM |

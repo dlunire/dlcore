@@ -1,10 +1,14 @@
-# Documentación DLCore
+# DLCore v2
+
+Documentación de la versión 2 del kernel de DLUnire (**DLCore**).
+
+**Versiones:** v2 · [v3 (en preparación)](../v3/README.md)
 
 ## Licencia comercial
 
-Guía para productos de código cerrado o SaaS: [LICENCIA-COMERCIAL.md](LICENCIA-COMERCIAL.md) · [versión web](/docs/licencia-comercial)
+Guía para productos de código cerrado o SaaS: [LICENCIA-COMERCIAL.md](../LICENCIA-COMERCIAL.md) · [versión web](/docs/licencia-comercial)
 
-Política de tratamiento de datos (Ley 1581, Colombia): [POLITICA-DATOS.md](POLITICA-DATOS.md) · [versión web](/politica-datos)
+Política de tratamiento de datos (Ley 1581, Colombia): [POLITICA-DATOS.md](../POLITICA-DATOS.md) · [versión web](/politica-datos)
 
 ## Tutorial de uso (recomendado)
 

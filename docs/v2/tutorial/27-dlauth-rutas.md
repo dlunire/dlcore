@@ -456,4 +456,4 @@ En la práctica, muchos proyectos DLUnire devuelven JSON 403 en APIs y usan `not
 
 ## Fin del tutorial
 
-Con los **27 capítulos** cubres DLCore, el skeleton DLUnire y DLRoute: configuración, plantillas, ORM completo, APIs, despliegue, agregaciones, transacciones, enrutamiento avanzado y protección de rutas con `DLAuth`. Para cambios de versión, consulta el [CHANGELOG de DLCore](../../CHANGELOG.md) y la [referencia de módulos](../README.md).
+Con los **27 capítulos** cubres DLCore, el skeleton DLUnire y DLRoute: configuración, plantillas, ORM completo, APIs, despliegue, agregaciones, transacciones, enrutamiento avanzado y protección de rutas con `DLAuth`. Para cambios de versión, consulta el [CHANGELOG de DLCore](../../../CHANGELOG.md) y la [referencia de módulos](../README.md).

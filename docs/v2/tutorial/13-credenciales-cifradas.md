@@ -2,7 +2,7 @@
 
 El capítulo [02-variables-entorno.md](02-variables-entorno.md) cubre `.env.type` para configuración tipada. El [10-bootstrap-operacion.md](10-bootstrap-operacion.md) menciona un flujo alternativo: **contenedores binarios `.dlstorage`** donde los secretos no quedan en texto plano en disco. Aquí verás cómo encajan `EntropyValue`, `EncryptedCredentials` y el paquete `dlunire/dlstorage`.
 
-> Modelo de Transformación de Bytes (MTB) en profundidad: [tutorial DLStorage](../../../dlstorage/docs/tutorial/README.md) (cap. 2 — no es ofuscación ni AES).
+> Modelo de Transformación de Bytes (MTB) en profundidad: [tutorial DLStorage](../../../../dlstorage/docs/tutorial/README.md) (cap. 2 — no es ofuscación ni AES).
 
 ## Cuándo usar cada enfoque
 
@@ -29,7 +29,7 @@ MULTITENANT: boolean = true
 | `DATABASE` | `true`: la aplicación puede ejecutar un flujo de instalación de credenciales de BD; `false`: no consulta ni persiste credenciales de base de datos |
 | `MULTITENANT` | **En desarrollo** — objetivo SaaS: una base de datos por dominio (véase apartado siguiente) |
 
-> Si cambias `FILE_PATH`, el bootloader puede volver a ejecutarse para el nuevo contexto. Al regresar al valor original, se reutiliza lo ya persistido ([comentarios en `dlunire.env.type`](../../dlunire.env.type)).
+> Si cambias `FILE_PATH`, el bootloader puede volver a ejecutarse para el nuevo contexto. Al regresar al valor original, se reutiliza lo ya persistido ([comentarios en `dlunire.env.type`](../../../dlunire.env.type)).
 
 ## `MULTITENANT` — estado actual
 
@@ -243,7 +243,7 @@ Arranque posterior
 | Bootstrap, `composer configure`, checklist producción | [10-bootstrap-operacion.md](10-bootstrap-operacion.md) |
 | `Path::build_home_path()` y utilidades de ruta | [10-bootstrap-operacion.md](10-bootstrap-operacion.md) |
 | Excepciones `InvalidPath`, `FileNotFoundException` | [11-excepciones-pruebas.md](11-excepciones-pruebas.md) |
-| Tutorial DLStorage (MTB) | [dlstorage/docs/tutorial/README.md](../../../dlstorage/docs/tutorial/README.md) |
+| Tutorial DLStorage (MTB) | [dlstorage/docs/tutorial/README.md](../../../../dlstorage/docs/tutorial/README.md) |
 | Referencia `Storage` | [Storage.md](https://github.com/dlunire/dlstorage/blob/master/doc/Storage.md) |
 
 ## Siguiente paso

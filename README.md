@@ -345,13 +345,14 @@ DLRoute::get('/db/{page}', function (object $params) {
 
 | Referencia | Enlace |
 |------------|--------|
-| **Tutorial progresivo (27 cap.)** | [`docs/tutorial/README.md`](docs/tutorial/README.md) |
-| **DLConfig** | [`docs/DLConfig.md`](docs/DLConfig.md) |
-| **DLDatabase** | [`docs/DLDatabase.md`](docs/DLDatabase.md) |
-| **DLRequest** | [`docs/DLRequest.md`](docs/DLRequest.md) |
-| **Sintaxis de plantillas** | [`docs/README.md`](docs/README.md) |
-| **DLProtocol** | [`docs/DLProtocol.md`](docs/DLProtocol.md) |
-| **DLUser** | [`docs/DLUser.md`](docs/DLUser.md) |
+| **Documentación DLCore v3 (en preparación)** | [`docs/v3/README.md`](docs/v3/README.md) |
+| **Tutorial progresivo v2 (27 cap.)** | [`docs/v2/tutorial/README.md`](docs/v2/tutorial/README.md) |
+| **DLConfig** | [`docs/v2/DLConfig.md`](docs/v2/DLConfig.md) |
+| **DLDatabase** | [`docs/v2/DLDatabase.md`](docs/v2/DLDatabase.md) |
+| **DLRequest** | [`docs/v2/DLRequest.md`](docs/v2/DLRequest.md) |
+| **Sintaxis de plantillas** | [`docs/v2/README.md`](docs/v2/README.md) |
+| **DLProtocol** | [`docs/v2/DLProtocol.md`](docs/v2/DLProtocol.md) |
+| **DLUser** | [`docs/v2/DLUser.md`](docs/v2/DLUser.md) |
 | **Política de datos (Ley 1581)** | [`docs/POLITICA-DATOS.md`](docs/POLITICA-DATOS.md) |
 | **Licencia comercial** | [`docs/LICENCIA-COMERCIAL.md`](docs/LICENCIA-COMERCIAL.md) |
 
@@ -708,13 +709,14 @@ DLRoute::get('/db/{page}', function (object $params) {
 
 | Reference | Link |
 |-----------|------|
-| **Progressive Tutorial (27 chapters)** | [`docs/tutorial/README.md`](docs/tutorial/README.md) |
-| **DLConfig** | [`docs/DLConfig.md`](docs/DLConfig.md) |
-| **DLDatabase** | [`docs/DLDatabase.md`](docs/DLDatabase.md) |
-| **DLRequest** | [`docs/DLRequest.md`](docs/DLRequest.md) |
-| **Template Syntax** | [`docs/README.md`](docs/README.md) |
-| **DLProtocol** | [`docs/DLProtocol.md`](docs/DLProtocol.md) |
-| **DLUser** | [`docs/DLUser.md`](docs/DLUser.md) |
+| **DLCore v3 Documentation (in preparation)** | [`docs/v3/README.md`](docs/v3/README.md) |
+| **Progressive Tutorial v2 (27 chapters)** | [`docs/v2/tutorial/README.md`](docs/v2/tutorial/README.md) |
+| **DLConfig** | [`docs/v2/DLConfig.md`](docs/v2/DLConfig.md) |
+| **DLDatabase** | [`docs/v2/DLDatabase.md`](docs/v2/DLDatabase.md) |
+| **DLRequest** | [`docs/v2/DLRequest.md`](docs/v2/DLRequest.md) |
+| **Template Syntax** | [`docs/v2/README.md`](docs/v2/README.md) |
+| **DLProtocol** | [`docs/v2/DLProtocol.md`](docs/v2/DLProtocol.md) |
+| **DLUser** | [`docs/v2/DLUser.md`](docs/v2/DLUser.md) |
 | **Data Policy (Law 1581, Colombia)** | [`docs/POLITICA-DATOS.md`](docs/POLITICA-DATOS.md) |
 | **Commercial License** | [`docs/LICENCIA-COMERCIAL.md`](docs/LICENCIA-COMERCIAL.md) |
 
@@ -748,7 +750,7 @@ Ver [`CHANGELOG.md`](CHANGELOG.md) para el registro completo de cambios.
 
 ## Versiones anteriores (documentación legacy)
 
-La documentación en [`docs/`](docs/) y [`docs/tutorial/`](docs/tutorial/) cubre funcionalidades de versiones anteriores (v1.x, v2.0, v2.1) que **siguen siendo válidas** salvo donde se indique lo contrario. Los cambios breaking se documentan en el CHANGELOG.
+La documentación de la versión actual está en [`docs/v2/`](docs/v2/) y [`docs/v2/tutorial/`](docs/v2/tutorial/) cubre funcionalidades de versiones anteriores (v1.x, v2.0, v2.1) que **siguen siendo válidas** salvo donde se indique lo contrario. La documentación de la versión 3 queda reservada en [`docs/v3/`](docs/v3/README.md). Los cambios breaking se documentan en el CHANGELOG.
 
 - **v1.x / v2.0:** Sintaxis de plantillas, variables de entorno básicas, ORM simple, autenticación legado (`DLUser` con `crearHash`/`autenticar`), `DLProtocol`, `DLSubir`/`DLUploads`, `DLCalendario`.
 - **v2.1:** Tutorial completo, `AuthInterface` fix, `dlroute ^2.0`.

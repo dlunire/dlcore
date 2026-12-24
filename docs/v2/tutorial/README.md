@@ -46,11 +46,11 @@ Los ejemplos del tutorial respetan esta convención. No uses camelCase (`getUser
 
 ## DLRoute — documentación relacionada
 
-DLCore **no reemplaza** a DLRoute: lo consume. Tutorial progresivo de DLRoute (16 capítulos): [DLRoute tutorial](../../../dlroute/docs/tutorial/README.md) o [en GitHub](https://github.com/dlunire/dlroute/blob/master/docs/tutorial/README.md).
+DLCore **no reemplaza** a DLRoute: lo consume. Tutorial progresivo de DLRoute (16 capítulos): [DLRoute tutorial](../../../../dlroute/docs/tutorial/README.md) o [en GitHub](https://github.com/dlunire/dlroute/blob/master/docs/tutorial/README.md).
 
 | Tema | Enlace |
 |------|--------|
-| Tutorial DLRoute (completo) | [dlroute/docs/tutorial/README.md](../../../dlroute/docs/tutorial/README.md) |
+| Tutorial DLRoute (completo) | [dlroute/docs/tutorial/README.md](../../../../dlroute/docs/tutorial/README.md) |
 | Rutas avanzadas (vista DLCore) | [26-dlroute-avanzado.md](26-dlroute-avanzado.md) |
 | Introducción y arquitectura | [DLRoute README](https://github.com/dlunire/dlroute/blob/master/README.md) |
 | Router (ES) | [Router-ES.md](https://github.com/dlunire/dlroute/blob/master/documentation/Router/Router-ES.md) |
